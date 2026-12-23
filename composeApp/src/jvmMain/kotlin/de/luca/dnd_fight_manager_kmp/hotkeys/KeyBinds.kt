@@ -29,7 +29,6 @@ object KeyBinds {
     val deleteEverything = mutableStateOf(false)
     val closeMenu = mutableStateOf(false)
     val helpMenu = mutableStateOf(false)
-    val initiativeMenu = mutableStateOf(false)
     val showEntity = mutableStateOf(false)
     val endFight = mutableStateOf(false)
 
@@ -94,14 +93,6 @@ object KeyBinds {
                     Key.K -> {
                         if (isAltPressed) {
                             endFight.value = true
-                            return true
-                        }
-                        return false
-                    }
-
-                    Key.I -> {
-                        if (isAltPressed) {
-                            initiativeMenu.value = true
                             return true
                         }
                         return false
@@ -207,11 +198,6 @@ object KeyBinds {
 
                     Key.K -> {
                         endFight.value = false
-                        return isAltPressed
-                    }
-
-                    Key.I -> {
-                        initiativeMenu.value = false
                         return isAltPressed
                     }
 

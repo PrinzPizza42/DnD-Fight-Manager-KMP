@@ -38,7 +38,7 @@ Code is in `composeApp/src/jvmMain/kotlin/de/luca/dnd_fight_manager_kmp/`, tests
 - `App.kt`: main window, top and bottom bar, the menu "Extra Funktionen" (`extraMenusPopup`), notepad, templates
 - `GroupManager.kt`: the state of the fight, such as `fighters`, `currentIndex`, `currentRound`, `nextTurn()`
 - `Fighter.kt`, `Group.kt`: a fighter and a group, how they are drawn and how they are saved
-- `Combat.kt`: HP, AC and conditions. `Initiative.kt`: rolling and sorting. `EndFight.kt`: summary at the end
+- `Combat.kt`: HP, AC and conditions. `EndFight.kt`: summary at the end
 - `Data.kt`: save files and templates. `Overlay.kt`: popups. `Util.kt`: text fields and color picker
 - `FightInbox.kt`, `DungeonMasterLink.kt`: exchange with the Dungeon Master Manager
 

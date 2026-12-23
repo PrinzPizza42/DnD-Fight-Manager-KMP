@@ -3,7 +3,6 @@ package de.luca.dnd_fight_manager_kmp
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
-import de.luca.dnd_exchange.InitiativeRule
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.uuid.ExperimentalUuidApi
@@ -13,8 +12,7 @@ data class Group @OptIn(ExperimentalUuidApi::class) constructor(
     val name: MutableState<String> = mutableStateOf("Name"),
     var fighters: MutableState<PersistentList<Fighter>> = mutableStateOf(persistentListOf()),
     val color: MutableState<Color> = mutableStateOf(Color.random()),
-    val uuid: MutableState<Uuid> = mutableStateOf(Uuid.random()),
-    val rule: MutableState<InitiativeRule> = mutableStateOf(InitiativeRule())
+    val uuid: MutableState<Uuid> = mutableStateOf(Uuid.random())
 ) {
     private fun fightersRemove(fighter: Fighter) {
         fighters = mutableStateOf(fighters.value.remove(fighter))

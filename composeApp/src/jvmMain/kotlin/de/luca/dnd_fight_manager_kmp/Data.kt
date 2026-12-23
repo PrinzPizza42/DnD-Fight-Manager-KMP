@@ -57,7 +57,6 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.text.input.TextFieldValue
-import de.luca.dnd_exchange.InitiativeRule
 import de.luca.dnd_fight_manager_kmp.Overlay.closeOverlay
 import de.luca.dnd_fight_manager_kmp.hotkeys.KeyBinds
 import java.io.PrintWriter
@@ -72,7 +71,6 @@ object Data {
     private const val GROUP_START = "{{"
     private const val GROUP_END = "}}"
     private const val COLOR_SEPARATOR = ","
-    private const val ambushBonusFileName = "ambush_bonus.txt"
     private const val notepadSTART = "Notepad:"
 
     @OptIn(ExperimentalFoundationApi::class)
@@ -312,7 +310,7 @@ object Data {
         color = "$color$COLOR_SEPARATOR${group.color.value.alpha}"
 
         val uuid = group.uuid.value.toString().replace(SEPARATOR, " ")
-        val groupLine = "$name$SEPARATOR$color$SEPARATOR$uuid$SEPARATOR${group.rule.value.toText()}"
+        val groupLine = "$name$SEPARATOR$color$SEPARATOR$uuid"
 
         out.println(groupLine)
         out.println(GROUP_START)
@@ -392,8 +390,7 @@ object Data {
 
                                 val group = Group(
                                     name = mutableStateOf(name),
-                                    color = mutableStateOf(color),
-                                    rule = mutableStateOf(InitiativeRule.fromText(parts.getOrNull(3)))
+                                    color = mutableStateOf(color)
                                 )
                                 currentGroup = group
                             }
@@ -410,22 +407,6 @@ object Data {
         GroupManager.notepad = notepad
         println("Loaded ${groupList.size} groups")
         return groupList
-    }
-
-    /** Suggested bonus for a group that ambushes the others. */
-    fun loadAmbushBonus(): Int = try {
-        globalSettingsFolder.resolve(ambushBonusFileName).toFile().readText().trim().toInt()
-    } catch (_: Exception) {
-        5
-    }
-
-    fun saveAmbushBonus(bonus: Int) {
-        try {
-            secureFolders()
-            globalSettingsFolder.resolve(ambushBonusFileName).toFile().writeText(bonus.toString())
-        } catch (e: Exception) {
-            println("Fehler beim Speichern: ${e.message}")
-        }
     }
 
     fun loadTemplates(): MutableList<Fighter> {
@@ -480,7 +461,6 @@ object Data {
             extraInfo = mutableStateOf(info),
             initiative = mutableStateOf(init),
             entity = parts.getOrNull(4)?.let(::entityRefFromText),
-            initiativeBonus = parts.getOrNull(5)?.toIntOrNull() ?: 0,
             stats = mutableStateOf(statsFromText(parts.getOrNull(6))),
             conditions = mutableStateOf(conditionsFromText(parts.getOrNull(7))),
             skipWhenDown = mutableStateOf(parts.getOrNull(6)?.split(",")?.getOrNull(4) == "true"),

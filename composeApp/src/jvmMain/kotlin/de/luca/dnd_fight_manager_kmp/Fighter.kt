@@ -27,7 +27,6 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -59,8 +58,6 @@ data class Fighter(
     var group: MutableState<Group> = GroupManager.freeGroup,
     /** Set if the fighter comes from the Dungeon Master Manager. */
     val entity: EntityRef? = null,
-    /** Belongs to the creature and is added to its rolls. */
-    val initiativeBonus: Int = 0,
     val stats: MutableState<CombatStats> = mutableStateOf(CombatStats()),
     val conditions: MutableState<List<Condition>> = mutableStateOf(emptyList()),
     /** False for players, because they still make death saving throws. */
@@ -145,15 +142,8 @@ data class Fighter(
                     textField(nameState, { newName -> nameState = newName; name.value = newName.text }, modifier = Modifier.width(200.dp), focusAllOnSelect = true)
                     var infoState by remember { mutableStateOf(TextFieldValue(extraInfo.value)) }
                     textField(infoState, { newInfo -> infoState = newInfo; extraInfo.value = newInfo.text }, modifier = Modifier.weight(1f), focusAllOnSelect = true)
-                    val rule = group.value.rule.value
-                    val ruleText = listOfNotNull("zuerst".takeIf { rule.alwaysFirst }, signed(rule.modifier).takeIf { rule.modifier != 0 }).joinToString(" ")
                     var initiativeState by remember { mutableStateOf(TextFieldValue(initiative.value.toString())) }
-                    // Changed by rolling
-                    LaunchedEffect(initiative.value) {
-                        if(initiativeState.text.toIntOrNull() != initiative.value) initiativeState = TextFieldValue(initiative.value.toString())
-                    }
                     textFieldInt(initiativeState, { newInit -> initiativeState = newInit; initiative.value = newInit.text.toInt() }, modifier = Modifier.width(60.dp), focusAllOnSelect = true)
-                    if(ruleText.isNotEmpty()) Text(ruleText, modifier = Modifier.padding(horizontal = 5.dp))
                     IconButton(
                         onClick = { group.value.deleteFighter(this@Fighter) },
                         content = { Icon(
@@ -197,7 +187,6 @@ data class Fighter(
             mutableStateOf(initiative.value),
             mutableStateOf(group.value),
             entity,
-            initiativeBonus,
             mutableStateOf(stats.value.let { it.copy(hp = it.maxHp ?: it.hp, tempHp = 0) }),
             skipWhenDown = mutableStateOf(skipWhenDown.value),
             entityType = entityType
@@ -215,7 +204,8 @@ data class Fighter(
 
         // Only written if used, so lines without them look like in earlier versions
         val combat = combatToText()
-        if(entity != null || combat != null) parts += listOf(entity?.toText(entityType).orEmpty(), initiativeBonus.toString())
+        // The 0 was an initiative bonus. It stays, so the values after it keep their place.
+        if(entity != null || combat != null) parts += listOf(entity?.toText(entityType).orEmpty(), "0")
         if(combat != null) parts += combat
 
         return parts.joinToString(SEPARATOR)

@@ -7,7 +7,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.graphics.Color
-import de.luca.dnd_exchange.InitiativeRule
 import kotlinx.collections.immutable.PersistentList
 import kotlinx.collections.immutable.persistentListOf
 import kotlin.uuid.ExperimentalUuidApi
@@ -101,7 +100,6 @@ object GroupManager {
     fun deleteEverything() {
         groups.forEach { deleteGroupWithAllFighters(it) }
         freeGroup.value.deleteAllFighters()
-        freeGroup.value.rule.value = InitiativeRule()
         campaignPath = null
     }
 

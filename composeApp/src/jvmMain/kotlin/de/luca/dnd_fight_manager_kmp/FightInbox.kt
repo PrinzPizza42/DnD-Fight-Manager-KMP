@@ -5,7 +5,6 @@ import androidx.compose.ui.graphics.Color
 import de.luca.dnd_exchange.ExchangeApp
 import de.luca.dnd_exchange.ExchangeFolder
 import de.luca.dnd_exchange.Fight
-import de.luca.dnd_exchange.InitiativeMode
 import de.luca.dnd_exchange.NewerFormatException
 import de.luca.dnd_exchange.Participant
 import de.luca.dnd_exchange.ReceivedFight
@@ -89,8 +88,6 @@ fun startFight(fight: Fight) {
     GroupManager.currentRound = 1
     GroupManager.notepad = fight.notes
     GroupManager.campaignPath = fight.projectPath
-    // Nothing is rolled without asking
-    if (GroupManager.groups.any { it.rule.value.mode != InitiativeMode.MANUAL }) showInitiativeOverlay()
     // Suggested when saving, so the fight does not overwrite the one that was loaded before
     GroupManager.currentListName.value = fight.name.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_").trim().ifBlank { "encounter" }
 }
@@ -103,8 +100,7 @@ private fun groupsOf(fight: Fight): List<Group> {
     return (if (players.isEmpty()) groups else listOf("Spieler" to players) + groups).map { (name, members) ->
         val group = Group(
             name = mutableStateOf(name.ifBlank { "?" }),
-            color = mutableStateOf(members.firstNotNullOfOrNull { parseColor(it.color) } ?: Color.random()),
-            rule = mutableStateOf(members.first().rule)
+            color = mutableStateOf(members.firstNotNullOfOrNull { parseColor(it.color) } ?: Color.random())
         )
         members.flatMap(::fightersOf).forEach(group::addFighter)
         group
@@ -117,7 +113,6 @@ private fun fightersOf(participant: Participant): List<Fighter> = List(participa
         extraInfo = mutableStateOf(""),
         initiative = mutableStateOf(0),
         entity = participant.entity,
-        initiativeBonus = participant.initiativeBonus,
         stats = mutableStateOf(participant.stats.let { it.copy(hp = it.hp ?: it.maxHp) }),
         skipWhenDown = mutableStateOf(participant.type != "PC"),
         entityType = participant.type

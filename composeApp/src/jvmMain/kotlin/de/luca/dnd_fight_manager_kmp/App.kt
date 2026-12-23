@@ -171,11 +171,11 @@ fun topBar() {
             )
             LaunchedEffect(KeyBinds.addFighter.value) { if(KeyBinds.addFighter.value) GroupManager.freeGroup.value.addFighter(Fighter(mutableStateOf("Fighter-${GroupManager.fighters.size}"))) }
             Button(
-                onClick = { sortByInitiative() },
+                onClick = { GroupManager.fighters.sortByDescending { it.initiative.value } },
                 content = { Text("Sortieren") },
                 modifier = Modifier.padding(5.dp)
             )
-            LaunchedEffect(KeyBinds.orderFightersList.value) { if(KeyBinds.orderFightersList.value) sortByInitiative() }
+            LaunchedEffect(KeyBinds.orderFightersList.value) { if(KeyBinds.orderFightersList.value) GroupManager.fighters.sortByDescending { it.initiative.value } }
         }
 
         // Data management
@@ -299,7 +299,6 @@ fun extraMenusPopup() {
     if(showTemplatesPopup.value) templatesPopUp(showTemplatesPopup)
     val scope = LocalAppScope.current
     LaunchedEffect(KeyBinds.endFight.value) { if(KeyBinds.endFight.value) showEndFightOverlay(scope) }
-    LaunchedEffect(KeyBinds.initiativeMenu.value) { if(KeyBinds.initiativeMenu.value) showInitiativeOverlay() }
     LaunchedEffect(KeyBinds.templates.value) { if(KeyBinds.templates.value) showTemplatesPopup.value = true }
     LaunchedEffect(KeyBinds.deleteCurrentFighter.value) {
         if(KeyBinds.deleteCurrentFighter.value) {
@@ -338,24 +337,6 @@ fun extraMenusPopup() {
                             .padding(vertical = 20.dp)
                     )
                     Text(modifier = Modifier.padding(5.dp), text = "Hotkeys")
-                }
-            }
-            // Initiative
-            DropdownMenuItem(
-                onClick = {
-                    showInitiativeOverlay()
-                    expanded.value = false
-                }
-            ) {
-                Row {
-                    Box(
-                        Modifier
-                            .fillMaxHeight()
-                            .width(15.dp)
-                            .background(Color.White, RoundedCornerShape(4.dp))
-                            .padding(vertical = 20.dp)
-                    )
-                    Text(modifier = Modifier.padding(5.dp), text = "Initiative würfeln")
                 }
             }
             // End fight

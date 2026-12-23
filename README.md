@@ -7,7 +7,6 @@ A Desktop application built with **Kotlin Multiplatform** and **Compose Multipla
 - **Encounter Management:** Track your encounters and switch between different fight setups.
 - **Group Management:** Add and organize groups of fighters for quick setup.
 - **Fighter Management:** Add individual fighters, track their stats, and automatically sort them by initiative.
-- **Initiative:** Type values yourself, or roll per group (each fighter or once for all, with advantage or disadvantage) or set a fixed value. A group can get a bonus, for example for an ambush, or always act first.
 - **Hit Points & Conditions:** Track HP, temporary HP and AC per fighter, apply damage and healing, and add conditions that count down by the turns of the fighter. Defeated monsters are skipped.
 - **Turn Tracking:** Easily navigate through the initiative order. The app keeps track of the current fighter and automatically increments the round counter when a full round is completed.
 - **Save & Load:** Persist your encounter data by saving and loading it, so you never lose your progress during a session.
@@ -28,7 +27,6 @@ A Desktop application built with **Kotlin Multiplatform** and **Compose Multipla
 | **Alt + O** | Sort fighters by initiative |
 | **Alt + E** | Show the current fighter in the Dungeon Master Manager |
 | **Alt + K** | End the fight and send the result to the Dungeon Master Manager |
-| **Alt + I** | Roll initiative, set ambush bonuses |
 | **Alt + S** | Save menu |
 | **Alt + L** | Load menu |
 | **Alt + N** | Open notepad |
