@@ -51,7 +51,11 @@ fun fightResult(name: String, withLog: Boolean, withNotes: Boolean, outcomes: Ma
     rounds = GroupManager.currentRound,
     projectPath = if(withLog) campaignPath() else null,
     notes = if(withNotes) GroupManager.notepad else "",
-    fighters = GroupManager.fighters.map { FighterResult(it.name.value, it.entity, it.isPlayer, it.stats.value.hp, it.stats.value.maxHp) },
+    fighters = GroupManager.fighters.map { fighter ->
+        val group = fighter.group.value
+        val team = if(group == GroupManager.freeGroup.value) null else group.name.value.ifBlank { null }
+        FighterResult(fighter.name.value, fighter.entity, fighter.isPlayer, fighter.stats.value.hp, fighter.stats.value.maxHp, team)
+    },
     outcomes = outcomes.map { (fighter, isDead) ->
         val stats = fighter.stats.value
         val isHurt = stats.hp != null && (stats.maxHp == null || stats.hp!! < stats.maxHp!!)

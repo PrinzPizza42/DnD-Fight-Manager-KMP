@@ -3,6 +3,7 @@ package de.luca.dnd_fight_manager_kmp
 import androidx.compose.runtime.mutableStateOf
 import de.luca.dnd_exchange.*
 import kotlin.test.*
+import kotlin.uuid.ExperimentalUuidApi
 
 class EndFightTest {
     @BeforeTest
@@ -66,5 +67,23 @@ class EndFightTest {
         // Saved before the type was
         val older = Data.getFighterFromLine("x;;Boss;;;;1;;7,%2Fp;;0")
         assertEquals(EntityRef("7", "/p") to null, older.entity to older.entityType)
+    }
+
+    @Test
+    @OptIn(ExperimentalUuidApi::class)
+    fun theResultContainsTheGroups() {
+        val bande = Group(name = mutableStateOf("Bande"))
+        val helden = Group(name = mutableStateOf("Helden"))
+        val blank = Group(name = mutableStateOf(" "))
+        GroupManager.addAll(listOf(bande, helden, blank))
+        val wache = Fighter(mutableStateOf("Wache"))
+        bande.addFighter(Fighter(mutableStateOf("Goblin")))
+        bande.addFighter(wache)
+        GroupManager.freeGroup.value.addFighter(Fighter(mutableStateOf("Frei")))
+        blank.addFighter(Fighter(mutableStateOf("Leer")))
+        GroupManager.transferFighter(bande, helden, wache)
+
+        val teams = fightResult("x", true, false, emptyMap()).fighters.associate { it.name to it.team }
+        assertEquals(mapOf("Goblin" to "Bande", "Wache" to "Helden", "Frei" to null, "Leer" to null), teams)
     }
 }

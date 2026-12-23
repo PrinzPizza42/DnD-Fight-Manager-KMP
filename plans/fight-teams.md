@@ -58,7 +58,7 @@ A fight from the Dungeon Master Manager can contain teams. Each team becomes a g
   - Check: `./check.sh FightInboxTest`
   - Commit: "Turn teams into groups"
 
-- [ ] 3. The result contains the groups
+- [x] 3. The result contains the groups
   - Change: `EndFight.kt`, `fightResult`: `team` is the name of `fighter.group.value`, null for `GroupManager.freeGroup.value` and for a blank name.
   - Test: `EndFightTest`: a fighter in "Bande" has team "Bande", one in the free group has null, and one that was moved to another group with `GroupManager.transferFighter` has the new one.
   - Check: `./check.sh EndFightTest`, then `./check.sh`
