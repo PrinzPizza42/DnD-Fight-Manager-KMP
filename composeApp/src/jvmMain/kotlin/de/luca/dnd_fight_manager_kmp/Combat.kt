@@ -37,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
@@ -124,14 +125,21 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
 
         if(hp != null) {
             var amount by remember { mutableStateOf("") }
+            val amountFocus = remember { FocusRequester() }
             fun use(change: (CombatStats, Int) -> CombatStats) {
-                amount.toIntOrNull()?.let { fighter.stats.value = change(fighter.stats.value, it) }
+                val number = amount.toIntOrNull()
+                if(number == null) {
+                    // Shows where the number belongs
+                    amountFocus.requestFocus()
+                    return
+                }
+                fighter.stats.value = change(fighter.stats.value, number)
                 amount = ""
                 menuFocusRequester.requestFocus()
             }
-            amountField(amount, { amount = it }, onEnter = { use(CombatStats::damage) })
-            smallButton("Schaden", isEnabled = amount.isNotEmpty()) { use(CombatStats::damage) }
-            smallButton("Heilen", isEnabled = amount.isNotEmpty()) { use(CombatStats::heal) }
+            amountField(amount, { amount = it }, amountFocus, onEnter = { use(CombatStats::damage) })
+            smallButton("Schaden") { use(CombatStats::damage) }
+            smallButton("Heilen") { use(CombatStats::heal) }
         }
 
         FlowRow(
@@ -170,29 +178,27 @@ private fun conditionChip(name: String, remaining: Int?, onRemove: () -> Unit) {
 }
 
 @Composable
-private fun smallButton(text: String, isEnabled: Boolean = true, color: Color = Color.Black, onClick: () -> Unit) {
+private fun smallButton(text: String, color: Color = Color.Black, onClick: () -> Unit) {
     OutlinedButton(
         onClick,
         Modifier.height(28.dp),
-        enabled = isEnabled,
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = Color.White,
-            contentColor = color,
-            disabledContainerColor = Color.White.copy(alpha = 0.4f),
-            disabledContentColor = Color.DarkGray
+            contentColor = color
         ),
         contentPadding = PaddingValues(horizontal = 10.dp)
     ) { Text(text, maxLines = 1) }
 }
 
 @Composable
-private fun amountField(value: String, onValueChange: (String) -> Unit, onEnter: () -> Unit) {
+private fun amountField(value: String, onValueChange: (String) -> Unit, focusRequester: FocusRequester, onEnter: () -> Unit) {
     BasicTextField(
         value = value,
         onValueChange = { text -> onValueChange(text.filter { it.isDigit() }.take(4)) },
         singleLine = true,
         modifier = Modifier
             .size(50.dp, 28.dp)
+            .focusRequester(focusRequester)
             .background(Color.White, RoundedCornerShape(5.dp))
             .border(1.dp, Color.Gray, RoundedCornerShape(5.dp))
             .onPreviewKeyEvent { event ->
@@ -202,7 +208,10 @@ private fun amountField(value: String, onValueChange: (String) -> Unit, onEnter:
                     else -> false
                 }
             },
-        decorationBox = { input -> Box(Modifier.padding(horizontal = 6.dp), contentAlignment = Alignment.CenterStart) { input() } }
+        decorationBox = { input -> Box(Modifier.padding(horizontal = 6.dp), contentAlignment = Alignment.CenterStart) {
+            if(value.isEmpty()) Text("Zahl", color = Color.Gray, maxLines = 1)
+            input()
+        } }
     )
 }
 
