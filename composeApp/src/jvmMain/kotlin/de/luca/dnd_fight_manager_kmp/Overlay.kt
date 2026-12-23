@@ -476,6 +476,7 @@ object Overlay {
                         "Alt + Shift + G" to "Neue Gruppe hinzufügen",
                         "Alt + F" to "Neuen Kämpfer hinzufügen",
                         "Alt + O" to "Kämpfer nach Initiative sortieren",
+                        "Alt + E" to "Infos zum aktuellen Kämpfer (Dungeon Master Manager)",
                         "Alt + I" to "Initiative würfeln, Überfall",
                         "Alt + S" to "Speichern Menü",
                         "Alt + L" to "Laden Menü",

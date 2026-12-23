@@ -34,6 +34,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusRequester
@@ -51,6 +52,8 @@ import de.luca.dnd_exchange.CombatStats
 import de.luca.dnd_fight_manager_kmp.Overlay.closeOverlay
 import de.luca.dnd_fight_manager_kmp.hotkeys.KeyBinds
 import de.luca.dnd_fight_manager_kmp.hotkeys.KeyBinds.menuFocusRequester
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
 
 /**
  * Lasts until the end of the turn of its fighter in round [lastRound], or until it is removed if that is null.
@@ -82,6 +85,9 @@ private val CONDITIONS = listOf(
     "Konzentration", "Liegend", "Taub", "Unsichtbar", "Verängstigt", "Vergiftet", "Versteinert"
 )
 
+/** Lives as long as the main window. */
+val LocalAppScope = staticCompositionLocalOf<CoroutineScope> { error("No scope") }
+
 private val HURT = Color(0xFFB26A00)
 private val DOWN = Color(0xFFB00020)
 
@@ -109,6 +115,12 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
                 else -> Color.Black
             }
         ) { showStatsOverlay(fighter) }
+
+        if(fighter.entity != null) {
+            // Not tied to this row, which disappears when scrolling
+            val scope = LocalAppScope.current
+            smallButton(if(entityOpener.isStarting) "Öffnet…" else "Infos") { scope.launch { entityOpener.open(fighter) } }
+        }
 
         if(hp != null) {
             var amount by remember { mutableStateOf("") }

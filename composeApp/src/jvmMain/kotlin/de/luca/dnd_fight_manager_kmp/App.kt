@@ -71,6 +71,7 @@ import de.luca.dnd_fight_manager_kmp.GroupManager.currentListName
 import de.luca.dnd_fight_manager_kmp.GroupManager.currentRound
 import de.luca.dnd_fight_manager_kmp.hotkeys.KeyBinds
 import de.luca.dnd_fight_manager_kmp.hotkeys.KeyBinds.menuFocusRequester
+import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalUuidApi::class, ExperimentalSharedTransitionApi::class, ExperimentalFoundationApi::class)
 @Composable
@@ -92,7 +93,11 @@ fun App(title: MutableState<String>) {
             Column(Modifier.fillMaxSize()) {
                 topBar()
 
-                fightersList(Modifier.weight(1f))
+                val scope = rememberCoroutineScope()
+                CompositionLocalProvider(LocalAppScope provides scope) { fightersList(Modifier.weight(1f)) }
+                LaunchedEffect(KeyBinds.showEntity.value) {
+                    if(KeyBinds.showEntity.value) GroupManager.fighters.getOrNull(currentIndex)?.let { scope.launch { entityOpener.open(it) } }
+                }
 
                 bottomBar()
             }
