@@ -12,6 +12,7 @@ A Desktop application built with **Kotlin Multiplatform** and **Compose Multipla
 - **Notepad:** A built-in notepad for keeping track of encounter-specific notes or GM secrets.
 - **Clear All Data:** Reset the entire application (without touching the saves) by clearing all fighters and groups.
 - **Fighter Cloning:** Quickly copy existing fighters to manage swarms or groups of identical enemies.
+- **Fights from the Dungeon Master Manager:** "Start fight" in that app opens the fight here, with one group per monster or NPC. The exchange format is in `Exchange.kt`, which is identical in both projects.
 - **Templates Management:** Create, manage, and utilize fighter templates to quickly add pre-configured fighters to any encounter.
 
 ## Hotkeys

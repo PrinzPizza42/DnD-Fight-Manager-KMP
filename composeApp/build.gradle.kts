@@ -33,6 +33,11 @@ kotlin {
     }
 }
 
+tasks.withType<Test> {
+    systemProperty("java.awt.headless", "true")
+    // Keep tests away from the real saves
+    systemProperty("user.home", layout.buildDirectory.dir("test-home").get().asFile.absolutePath)
+}
 
 compose.desktop {
     application {

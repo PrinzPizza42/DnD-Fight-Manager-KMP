@@ -48,6 +48,8 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -382,6 +384,69 @@ object Overlay {
             }
             LaunchedEffect(Unit) { menuFocusRequester.requestFocus() }
             LaunchedEffect(KeyBinds.closeMenu.value) { if(KeyBinds.closeMenu.value) closeOverlay() }
+        })
+    }
+
+    fun showReplaceFightOverlay(fightName: String, onReplace: () -> Unit, onCancel: () -> Unit) {
+        // Enter does nothing here, because this can appear while typing
+        showQuestionOverlay("Neuer Kampf aus dem Dungeon Master Manager: $fightName", "Der aktuelle Kampf und die Notizen werden ersetzt", onCancel) {
+            Button(
+                onClick = {
+                    closeOverlay()
+                    onReplace()
+                },
+                modifier = Modifier.padding(5.dp),
+                content = { Text("Ersetzen") }
+            )
+            Button(
+                onClick = {
+                    closeOverlay()
+                    onCancel()
+                },
+                modifier = Modifier.padding(5.dp),
+                content = { Text("Abbrechen (Esc)") }
+            )
+        }
+    }
+
+    fun showMessageOverlay(title: String, text: String) {
+        showQuestionOverlay(title, text, {}) {
+            Button(
+                onClick = { closeOverlay() },
+                modifier = Modifier.padding(5.dp),
+                content = { Text("Schließen (Esc)") }
+            )
+        }
+    }
+
+    private fun showQuestionOverlay(title: String, text: String, onEscape: () -> Unit, buttons: @Composable () -> Unit) {
+        showOverlay({
+            Box(
+                Modifier
+                    .size(500.dp, 200.dp)
+                    .background(Color.White, RoundedCornerShape(10.dp))
+                    .padding(20.dp)
+                    .focusRequester(menuFocusRequester)
+                    .focusable()
+                    .onKeyEvent { event -> KeyBinds.onKeyPress(event) }
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(title, maxLines = 3, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+                    Text(text, modifier = Modifier.padding(vertical = 15.dp), textAlign = TextAlign.Center)
+                    Row { buttons() }
+                }
+            }
+            LaunchedEffect(Unit) { menuFocusRequester.requestFocus() }
+            LaunchedEffect(KeyBinds.closeMenu.value) {
+                if(KeyBinds.closeMenu.value) {
+                    closeOverlay()
+                    onEscape()
+                }
+            }
         })
     }
 

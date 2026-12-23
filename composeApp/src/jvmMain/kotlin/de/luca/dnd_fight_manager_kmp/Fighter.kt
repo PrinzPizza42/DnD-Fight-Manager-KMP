@@ -43,7 +43,10 @@ import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import de.luca.dnd_exchange.EntityRef
 import de.luca.dnd_fight_manager_kmp.Data.SEPARATOR
+import java.net.URLDecoder
+import java.net.URLEncoder
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -51,7 +54,9 @@ data class Fighter(
     var name: MutableState<String> = mutableStateOf("Name"),
     var extraInfo: MutableState<String> = mutableStateOf("Info"),
     var initiative: MutableState<Int> = mutableStateOf(1),
-    var group: MutableState<Group> = GroupManager.freeGroup
+    var group: MutableState<Group> = GroupManager.freeGroup,
+    /** Set if the fighter comes from the Dungeon Master Manager. */
+    val entity: EntityRef? = null
 ) {
     @OptIn(ExperimentalUuidApi::class)
     val id = Uuid.random()
@@ -168,7 +173,8 @@ data class Fighter(
             mutableStateOf(name.value),
             mutableStateOf(extraInfo.value),
             mutableStateOf(initiative.value),
-            mutableStateOf(group.value)
+            mutableStateOf(group.value),
+            entity
         )
     }
 
@@ -179,6 +185,16 @@ data class Fighter(
         val init = initiative.value.toString()
         val id = id.toString()
 
-        return "$id$SEPARATOR$name$SEPARATOR$info$SEPARATOR$init"
+        val entity = entity?.let { "$SEPARATOR${it.toText()}" }.orEmpty()
+
+        return "$id$SEPARATOR$name$SEPARATOR$info$SEPARATOR$init$entity"
     }
+}
+
+// Encoded, so names of folders cannot contain a separator
+private fun EntityRef.toText() = listOf(entityId, projectPath.orEmpty()).joinToString(",") { URLEncoder.encode(it, Charsets.UTF_8) }
+
+fun entityRefFromText(text: String): EntityRef? {
+    val parts = text.split(",").map { URLDecoder.decode(it, Charsets.UTF_8) }
+    return if (parts.size == 2) EntityRef(parts[0], parts[1].ifEmpty { null }) else null
 }

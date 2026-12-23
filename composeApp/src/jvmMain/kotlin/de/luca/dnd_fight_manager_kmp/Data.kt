@@ -459,7 +459,8 @@ object Data {
         return Fighter(
             name = mutableStateOf(name),
             extraInfo = mutableStateOf(info),
-            initiative = mutableStateOf(init)
+            initiative = mutableStateOf(init),
+            entity = parts.getOrNull(4)?.let(::entityRefFromText)
         )
     }
 }
