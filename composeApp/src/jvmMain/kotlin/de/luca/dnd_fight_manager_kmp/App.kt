@@ -759,20 +759,12 @@ fun currentFighterManagement() {
     // One Index back
     LaunchedEffect(KeyBinds.lastFighter.value) {
         if(KeyBinds.lastFighter.value && GroupManager.fighters.isNotEmpty()) {
-            if (currentIndex >= 1) currentIndex--
-            else {
-                currentIndex = GroupManager.fighters.size - 1
-                if(currentRound > 1) currentRound--
-            }
+            GroupManager.previousTurn()
         }
     }
     Button(
         onClick = {
-            if (currentIndex >= 1) currentIndex--
-            else {
-                currentIndex = GroupManager.fighters.size - 1
-                if(currentRound > 1) currentRound--
-            }
+            GroupManager.previousTurn()
         },
         content = { Icon(
             imageVector = Icons.AutoMirrored.Default.ArrowLeft,
@@ -797,20 +789,12 @@ fun currentFighterManagement() {
     // One Index forth
     LaunchedEffect(KeyBinds.nextFighter.value) {
         if(KeyBinds.nextFighter.value && GroupManager.fighters.isNotEmpty()) {
-            if (currentIndex + 1 < GroupManager.fighters.size) currentIndex++
-            else {
-                currentIndex = 0
-                currentRound++
-            }
+            GroupManager.nextTurn()
         }
     }
     Button(
         onClick = {
-            if (currentIndex + 1 < GroupManager.fighters.size) currentIndex++
-            else {
-                currentIndex = 0
-                currentRound++
-            }
+            GroupManager.nextTurn()
         },
         content = { Icon(
             imageVector = Icons.AutoMirrored.Default.ArrowRight,

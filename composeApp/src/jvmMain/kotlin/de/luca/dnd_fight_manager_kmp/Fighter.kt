@@ -44,6 +44,7 @@ import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import de.luca.dnd_exchange.CombatStats
 import de.luca.dnd_exchange.EntityRef
 import de.luca.dnd_fight_manager_kmp.Data.SEPARATOR
 import java.net.URLDecoder
@@ -59,8 +60,14 @@ data class Fighter(
     /** Set if the fighter comes from the Dungeon Master Manager. */
     val entity: EntityRef? = null,
     /** Belongs to the creature and is added to its rolls. */
-    val initiativeBonus: Int = 0
+    val initiativeBonus: Int = 0,
+    val stats: MutableState<CombatStats> = mutableStateOf(CombatStats()),
+    val conditions: MutableState<List<Condition>> = mutableStateOf(emptyList()),
+    /** False for players, because they still make death saving throws. */
+    val skipWhenDown: MutableState<Boolean> = mutableStateOf(false)
 ) {
+    val isDefeated: Boolean get() = skipWhenDown.value && stats.value.hp == 0
+
     @OptIn(ExperimentalUuidApi::class)
     val id = Uuid.random()
 
@@ -70,14 +77,14 @@ data class Fighter(
         MaterialTheme {
             var isHovered by remember { mutableStateOf(false) }
             val shadow by animateDpAsState(if(isHovered && !isCurrent) 15.dp else 0.dp, tween(200))
-            val backGroundColor = if(isCurrent) lerp(Color.Transparent, Color.hsl(256f, 0.34f, 0.48f), 0.7f) else Color.LightGray
+            val backGroundColor = if(isCurrent) lerp(Color.Transparent, Color.hsl(256f, 0.34f, 0.48f), 0.7f) else if(isDefeated) Color.Gray else Color.LightGray
             val animatedBackGroundColor by animateColorAsState(
                 targetValue = backGroundColor,
                 tween(200)
             )
             val borderStroke = if (isCurrent) BorderStroke(2.dp, lerp(start = Color.Transparent, stop = Color.Magenta, 0.8f)) else null
 
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     .padding(5.dp)
@@ -86,73 +93,74 @@ data class Fighter(
                     .background(animatedBackGroundColor, RoundedCornerShape(10.dp))
                     .padding(5.dp)
                     .onPointerEvent(PointerEventType.Enter) { isHovered = true }
-                    .onPointerEvent(PointerEventType.Exit) { isHovered = false },
-                horizontalArrangement = Arrangement.Center,
-                verticalAlignment = Alignment.CenterVertically
+                    .onPointerEvent(PointerEventType.Exit) { isHovered = false }
             ) {
-                Row(
-                    Modifier
-                        .fillMaxHeight()
-                        .background(group.value.color.value, RoundedCornerShape(5.dp))
-                ) {
-                    val expanded = remember { mutableStateOf(false) }
-
-                    Column(
-                        horizontalAlignment = Alignment.Start
+                Row(horizontalArrangement = Arrangement.Center, verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        Modifier
+                            .fillMaxHeight()
+                            .background(group.value.color.value, RoundedCornerShape(5.dp))
                     ) {
-                        ExposedDropdownMenuBox(
-                            expanded = expanded.value,
-                            onExpandedChange = {
-                                expanded.value = !expanded.value
-                            }
+                        val expanded = remember { mutableStateOf(false) }
+
+                        Column(
+                            horizontalAlignment = Alignment.Start
                         ) {
-                            TextField(
-                                modifier = Modifier.width(55.dp),
-                                readOnly = true,
-                                value = "${group.value.name.value[0]}${if(group.value.name.value.length >= 2) group.value.name.value[1] else ""}",
-                                onValueChange = {},
-                                colors = ExposedDropdownMenuDefaults.textFieldColors()
-                            )
-                            ExposedDropdownMenu(
-                                modifier = Modifier.width(200.dp),
+                            ExposedDropdownMenuBox(
                                 expanded = expanded.value,
-                                onDismissRequest = {
-                                    expanded.value = false
+                                onExpandedChange = {
+                                    expanded.value = !expanded.value
                                 }
                             ) {
-                                dropdownMenuGroupElement(GroupManager.freeGroup.value, expanded)
+                                TextField(
+                                    modifier = Modifier.width(55.dp),
+                                    readOnly = true,
+                                    value = "${group.value.name.value[0]}${if(group.value.name.value.length >= 2) group.value.name.value[1] else ""}",
+                                    onValueChange = {},
+                                    colors = ExposedDropdownMenuDefaults.textFieldColors()
+                                )
+                                ExposedDropdownMenu(
+                                    modifier = Modifier.width(200.dp),
+                                    expanded = expanded.value,
+                                    onDismissRequest = {
+                                        expanded.value = false
+                                    }
+                                ) {
+                                    dropdownMenuGroupElement(GroupManager.freeGroup.value, expanded)
 
-                                GroupManager.groups.forEach { selectionOption ->
-                                    if(selectionOption.uuid.value != group.value.uuid.value) {
-                                        dropdownMenuGroupElement(selectionOption, expanded)
+                                    GroupManager.groups.forEach { selectionOption ->
+                                        if(selectionOption.uuid.value != group.value.uuid.value) {
+                                            dropdownMenuGroupElement(selectionOption, expanded)
+                                        }
                                     }
                                 }
                             }
                         }
                     }
+                    Text("${index + 1}", modifier = Modifier.width(35.dp), textAlign = TextAlign.Center)
+                    var nameState by remember { mutableStateOf(TextFieldValue(name.value)) }
+                    textField(nameState, { newName -> nameState = newName; name.value = newName.text }, modifier = Modifier.width(200.dp), focusAllOnSelect = true)
+                    var infoState by remember { mutableStateOf(TextFieldValue(extraInfo.value)) }
+                    textField(infoState, { newInfo -> infoState = newInfo; extraInfo.value = newInfo.text }, modifier = Modifier.weight(1f), focusAllOnSelect = true)
+                    val rule = group.value.rule.value
+                    val ruleText = listOfNotNull("zuerst".takeIf { rule.alwaysFirst }, signed(rule.modifier).takeIf { rule.modifier != 0 }).joinToString(" ")
+                    var initiativeState by remember { mutableStateOf(TextFieldValue(initiative.value.toString())) }
+                    // Changed by rolling
+                    LaunchedEffect(initiative.value) {
+                        if(initiativeState.text.toIntOrNull() != initiative.value) initiativeState = TextFieldValue(initiative.value.toString())
+                    }
+                    textFieldInt(initiativeState, { newInit -> initiativeState = newInit; initiative.value = newInit.text.toInt() }, modifier = Modifier.width(60.dp), focusAllOnSelect = true)
+                    if(ruleText.isNotEmpty()) Text(ruleText, modifier = Modifier.padding(horizontal = 5.dp))
+                    IconButton(
+                        onClick = { group.value.deleteFighter(this@Fighter) },
+                        content = { Icon(
+                            imageVector = Icons.Default.Delete,
+                            contentDescription = "Entfernen"
+                        ) },
+                        modifier = Modifier.padding(8.dp)
+                    )
                 }
-                Text("${index + 1}", modifier = Modifier.width(35.dp), textAlign = TextAlign.Center)
-                var nameState by remember { mutableStateOf(TextFieldValue(name.value)) }
-                textField(nameState, { newName -> nameState = newName; name.value = newName.text }, modifier = Modifier.width(200.dp), focusAllOnSelect = true)
-                var infoState by remember { mutableStateOf(TextFieldValue(extraInfo.value)) }
-                textField(infoState, { newInfo -> infoState = newInfo; extraInfo.value = newInfo.text }, modifier = Modifier.weight(1f), focusAllOnSelect = true)
-                val rule = group.value.rule.value
-                val ruleText = listOfNotNull("zuerst".takeIf { rule.alwaysFirst }, signed(rule.modifier).takeIf { rule.modifier != 0 }).joinToString(" ")
-                var initiativeState by remember { mutableStateOf(TextFieldValue(initiative.value.toString())) }
-                // Changed by rolling
-                LaunchedEffect(initiative.value) {
-                    if(initiativeState.text.toIntOrNull() != initiative.value) initiativeState = TextFieldValue(initiative.value.toString())
-                }
-                textFieldInt(initiativeState, { newInit -> initiativeState = newInit; initiative.value = newInit.text.toInt() }, modifier = Modifier.width(60.dp), focusAllOnSelect = true)
-                if(ruleText.isNotEmpty()) Text(ruleText, modifier = Modifier.padding(horizontal = 5.dp))
-                IconButton(
-                    onClick = { group.value.deleteFighter(this@Fighter) },
-                    content = { Icon(
-                        imageVector = Icons.Default.Delete,
-                        contentDescription = "Entfernen"
-                    ) },
-                    modifier = Modifier.padding(8.dp)
-                )
+                combatLine(this@Fighter, isTurnOver = index < GroupManager.currentIndex)
             }
         }
     }
@@ -178,6 +186,7 @@ data class Fighter(
         }
     }
 
+    /** A fresh creature of the same kind: unhurt and without conditions. */
     fun copy(): Fighter {
         return Fighter(
             mutableStateOf(name.value),
@@ -185,7 +194,9 @@ data class Fighter(
             mutableStateOf(initiative.value),
             mutableStateOf(group.value),
             entity,
-            initiativeBonus
+            initiativeBonus,
+            mutableStateOf(stats.value.let { it.copy(hp = it.maxHp ?: it.hp, tempHp = 0) }),
+            skipWhenDown = mutableStateOf(skipWhenDown.value)
         )
     }
 
@@ -196,9 +207,28 @@ data class Fighter(
         val init = initiative.value.toString()
         val id = id.toString()
 
-        val entity = entity?.let { "$SEPARATOR${it.toText()}$SEPARATOR$initiativeBonus" }.orEmpty()
+        val parts = mutableListOf(id, name, info, init)
 
-        return "$id$SEPARATOR$name$SEPARATOR$info$SEPARATOR$init$entity"
+        // Only written if used, so lines without them look like in earlier versions
+        val combat = combatToText()
+        if(entity != null || combat != null) parts += listOf(entity?.toText().orEmpty(), initiativeBonus.toString())
+        if(combat != null) parts += combat
+
+        return parts.joinToString(SEPARATOR)
+    }
+
+    private fun combatToText(): List<String>? {
+        val stats = stats.value
+        val isTurnOver = GroupManager.fighters.indexOfFirst { it === this } < GroupManager.currentIndex
+        // Loading starts again in round 1, so the remaining turns are saved
+        val conditions = conditions.value.mapNotNull { condition ->
+            val remaining = condition.remaining(isTurnOver)
+            if(remaining != null && remaining <= 0) null
+            else "${URLEncoder.encode(condition.name, Charsets.UTF_8)}:${remaining ?: ""}"
+        }
+        if(stats == CombatStats() && conditions.isEmpty() && !skipWhenDown.value) return null
+        val values = listOf(stats.armorClass ?: "", stats.maxHp ?: "", stats.hp ?: "", stats.tempHp, skipWhenDown.value)
+        return listOf(values.joinToString(","), conditions.joinToString(","))
     }
 }
 
@@ -208,4 +238,13 @@ private fun EntityRef.toText() = listOf(entityId, projectPath.orEmpty()).joinToS
 fun entityRefFromText(text: String): EntityRef? {
     val parts = text.split(",").map { URLDecoder.decode(it, Charsets.UTF_8) }
     return if (parts.size == 2) EntityRef(parts[0], parts[1].ifEmpty { null }) else null
+}
+
+fun statsFromText(text: String?): CombatStats {
+    val parts = text.orEmpty().split(",").map { it.toIntOrNull() }
+    return CombatStats(parts.getOrNull(0), parts.getOrNull(1), parts.getOrNull(2), parts.getOrNull(3) ?: 0)
+}
+
+fun conditionsFromText(text: String?): List<Condition> = text.orEmpty().split(",").filter { ":" in it }.map {
+    conditionFor(URLDecoder.decode(it.substringBefore(":"), Charsets.UTF_8), it.substringAfter(":").toIntOrNull(), isTurnOver = false, round = 1)
 }

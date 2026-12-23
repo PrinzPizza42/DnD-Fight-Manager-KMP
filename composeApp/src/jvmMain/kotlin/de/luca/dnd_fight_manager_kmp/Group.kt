@@ -34,6 +34,8 @@ data class Group @OptIn(ExperimentalUuidApi::class) constructor(
 
     fun deleteFighter(fighter: Fighter) {
         fightersRemove(fighter)
+        // Whoever has the turn keeps it
+        if (GroupManager.fighters.indexOf(fighter) in 0 until GroupManager.currentIndex) GroupManager.currentIndex--
         GroupManager.fighters.remove(fighter)
 
         println("Deleted ${fighter.name.value} from ${name.value}")

@@ -116,7 +116,9 @@ private fun fightersOf(participant: Participant): List<Fighter> = List(participa
         extraInfo = mutableStateOf(""),
         initiative = mutableStateOf(0),
         entity = participant.entity,
-        initiativeBonus = participant.initiativeBonus
+        initiativeBonus = participant.initiativeBonus,
+        stats = mutableStateOf(participant.stats.let { it.copy(hp = it.hp ?: it.maxHp) }),
+        skipWhenDown = mutableStateOf(participant.type != "PC")
     )
 }
 

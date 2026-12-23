@@ -480,7 +480,10 @@ object Data {
             extraInfo = mutableStateOf(info),
             initiative = mutableStateOf(init),
             entity = parts.getOrNull(4)?.let(::entityRefFromText),
-            initiativeBonus = parts.getOrNull(5)?.toIntOrNull() ?: 0
+            initiativeBonus = parts.getOrNull(5)?.toIntOrNull() ?: 0,
+            stats = mutableStateOf(statsFromText(parts.getOrNull(6))),
+            conditions = mutableStateOf(conditionsFromText(parts.getOrNull(7))),
+            skipWhenDown = mutableStateOf(parts.getOrNull(6)?.split(",")?.getOrNull(4) == "true")
         )
     }
 }

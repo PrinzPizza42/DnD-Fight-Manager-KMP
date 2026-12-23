@@ -34,6 +34,31 @@ object GroupManager {
     var currentRound by mutableStateOf(1)
     var notepad by mutableStateOf("")
 
+    /** Defeated fighters have no turn, unless nobody else is left. */
+    fun nextTurn() {
+        if (fighters.isEmpty()) return
+        val isAnyoneLeft = fighters.any { !it.isDefeated }
+        do {
+            if (currentIndex + 1 < fighters.size) currentIndex++
+            else {
+                currentIndex = 0
+                currentRound++
+            }
+        } while (isAnyoneLeft && fighters[currentIndex].isDefeated)
+    }
+
+    fun previousTurn() {
+        if (fighters.isEmpty()) return
+        val isAnyoneLeft = fighters.any { !it.isDefeated }
+        do {
+            if (currentIndex >= 1) currentIndex--
+            else {
+                currentIndex = fighters.size - 1
+                if (currentRound > 1) currentRound--
+            }
+        } while (isAnyoneLeft && fighters.getOrNull(currentIndex)?.isDefeated == true)
+    }
+
     @OptIn(ExperimentalUuidApi::class)
     val freeGroup = mutableStateOf(Group(name=mutableStateOf("Keine"), color=mutableStateOf(Color.White)))
     val fighters = getAllFighters()
