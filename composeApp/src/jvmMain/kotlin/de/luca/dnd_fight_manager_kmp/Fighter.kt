@@ -27,6 +27,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -56,7 +57,9 @@ data class Fighter(
     var initiative: MutableState<Int> = mutableStateOf(1),
     var group: MutableState<Group> = GroupManager.freeGroup,
     /** Set if the fighter comes from the Dungeon Master Manager. */
-    val entity: EntityRef? = null
+    val entity: EntityRef? = null,
+    /** Belongs to the creature and is added to its rolls. */
+    val initiativeBonus: Int = 0
 ) {
     @OptIn(ExperimentalUuidApi::class)
     val id = Uuid.random()
@@ -133,8 +136,15 @@ data class Fighter(
                 textField(nameState, { newName -> nameState = newName; name.value = newName.text }, modifier = Modifier.width(200.dp), focusAllOnSelect = true)
                 var infoState by remember { mutableStateOf(TextFieldValue(extraInfo.value)) }
                 textField(infoState, { newInfo -> infoState = newInfo; extraInfo.value = newInfo.text }, modifier = Modifier.weight(1f), focusAllOnSelect = true)
+                val rule = group.value.rule.value
+                val ruleText = listOfNotNull("zuerst".takeIf { rule.alwaysFirst }, signed(rule.modifier).takeIf { rule.modifier != 0 }).joinToString(" ")
                 var initiativeState by remember { mutableStateOf(TextFieldValue(initiative.value.toString())) }
+                // Changed by rolling
+                LaunchedEffect(initiative.value) {
+                    if(initiativeState.text.toIntOrNull() != initiative.value) initiativeState = TextFieldValue(initiative.value.toString())
+                }
                 textFieldInt(initiativeState, { newInit -> initiativeState = newInit; initiative.value = newInit.text.toInt() }, modifier = Modifier.width(60.dp), focusAllOnSelect = true)
+                if(ruleText.isNotEmpty()) Text(ruleText, modifier = Modifier.padding(horizontal = 5.dp))
                 IconButton(
                     onClick = { group.value.deleteFighter(this@Fighter) },
                     content = { Icon(
@@ -174,7 +184,8 @@ data class Fighter(
             mutableStateOf(extraInfo.value),
             mutableStateOf(initiative.value),
             mutableStateOf(group.value),
-            entity
+            entity,
+            initiativeBonus
         )
     }
 
@@ -185,7 +196,7 @@ data class Fighter(
         val init = initiative.value.toString()
         val id = id.toString()
 
-        val entity = entity?.let { "$SEPARATOR${it.toText()}" }.orEmpty()
+        val entity = entity?.let { "$SEPARATOR${it.toText()}$SEPARATOR$initiativeBonus" }.orEmpty()
 
         return "$id$SEPARATOR$name$SEPARATOR$info$SEPARATOR$init$entity"
     }

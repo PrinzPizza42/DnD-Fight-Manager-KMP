@@ -29,6 +29,7 @@ object KeyBinds {
     val deleteEverything = mutableStateOf(false)
     val closeMenu = mutableStateOf(false)
     val helpMenu = mutableStateOf(false)
+    val initiativeMenu = mutableStateOf(false)
 
     fun onKeyPress(event: KeyEvent): Boolean {
         val isAltPressed = event.isAltPressed
@@ -75,6 +76,14 @@ object KeyBinds {
                     Key.O -> {
                         if (isAltPressed) {
                             orderFightersList.value = true
+                            return true
+                        }
+                        return false
+                    }
+
+                    Key.I -> {
+                        if (isAltPressed) {
+                            initiativeMenu.value = true
                             return true
                         }
                         return false
@@ -170,6 +179,11 @@ object KeyBinds {
 
                     Key.O -> {
                         orderFightersList.value = false
+                        return isAltPressed
+                    }
+
+                    Key.I -> {
+                        initiativeMenu.value = false
                         return isAltPressed
                     }
 

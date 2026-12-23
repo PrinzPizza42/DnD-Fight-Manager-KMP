@@ -476,6 +476,7 @@ object Overlay {
                         "Alt + Shift + G" to "Neue Gruppe hinzufügen",
                         "Alt + F" to "Neuen Kämpfer hinzufügen",
                         "Alt + O" to "Kämpfer nach Initiative sortieren",
+                        "Alt + I" to "Initiative würfeln, Überfall",
                         "Alt + S" to "Speichern Menü",
                         "Alt + L" to "Laden Menü",
                         "Alt + N" to "Notizen öffnen",
