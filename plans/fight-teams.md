@@ -47,7 +47,7 @@ A fight from the Dungeon Master Manager can contain teams. Each team becomes a g
   - Check: `./check.sh ExchangeTest` in both repos
   - Commit: "Add teams to the exchange format"
 
-- [ ] 2. Teams become groups
+- [x] 2. Teams become groups
   - Change: `FightInbox.kt`, `groupsOf`: first the teams, then the participants without a team as before. Empty teams give no group. Blank team name: "?". Color: `parseColor(team.color)`, otherwise random.
   - Change: `fightersOf`: numbers per `participant.entity` over all participants of the fight, in the order of the participants. Number only if the total count of that entity is larger than 1.
   - Test: `FightInboxTest`

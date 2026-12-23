@@ -107,4 +107,69 @@ class FightInboxTest {
         GroupManager.deleteEverything()
         assertEquals(expected, Data.load("test").flatMap { it.fighters.value }.map { it.name.value to it.entity })
     }
+
+    @Test
+    fun teamsBecomeGroupsInOrderWithTheirColorsAndMembers() {
+        startFight(
+            Fight(
+                "Überfall",
+                listOf(
+                    Participant(EntityRef("p", null), "Mira", "PC", "#FF0000", team = 0),
+                    Participant(EntityRef("n", null), "Guard", "NPC", "#00FF00", team = 0),
+                    Participant(EntityRef("m", null), "Goblin", "Monster", "#0000FF", count = 3, team = 1)
+                ),
+                teams = listOf(Team("Helden", "#3B82F6"), Team("Bande", "#EF4444"), Team("Leer", "#111111"))
+            )
+        )
+        assertEquals(
+            listOf("Helden" to Color(0xFF3B82F6), "Bande" to Color(0xFFEF4444)),
+            GroupManager.groups.map { it.name.value to it.color.value }
+        )
+        assertEquals(
+            listOf(listOf("Mira", "Guard"), listOf("Goblin 1", "Goblin 2", "Goblin 3")),
+            GroupManager.groups.map { group -> group.fighters.value.map { it.name.value } }
+        )
+    }
+
+    @Test
+    fun numbersRunAcrossTeamsForTheSameEntity() {
+        val goblin = EntityRef("g", null)
+        startFight(
+            Fight(
+                "Goblinstreit",
+                listOf(
+                    Participant(goblin, "Goblin", "Monster", null, count = 3, team = 0),
+                    Participant(goblin, "Goblin", "Monster", null, count = 2, team = 1)
+                ),
+                teams = listOf(Team("Nord", "#3B82F6"), Team("Süd", "#EF4444"))
+            )
+        )
+        assertEquals(listOf("Goblin 1", "Goblin 2", "Goblin 3", "Goblin 4", "Goblin 5"), names)
+        assertEquals(
+            listOf(listOf("Goblin 1", "Goblin 2", "Goblin 3"), listOf("Goblin 4", "Goblin 5")),
+            GroupManager.groups.map { group -> group.fighters.value.map { it.name.value } }
+        )
+    }
+
+    @Test
+    fun teamsAndParticipantsWithoutATeamEachGetAGroup() {
+        startFight(
+            Fight(
+                "Gemischt",
+                listOf(
+                    Participant(EntityRef("p", null), "Mira", "PC", "#FF0000", team = 0),
+                    Participant(EntityRef("m", null), "Wolf", "Monster", "#00FF00")
+                ),
+                teams = listOf(Team("   ", "#3B82F6"))
+            )
+        )
+        assertEquals(
+            listOf("?" to Color(0xFF3B82F6), "Wolf" to Color.Green),
+            GroupManager.groups.map { it.name.value to it.color.value }
+        )
+        assertEquals(
+            listOf(listOf("Mira"), listOf("Wolf")),
+            GroupManager.groups.map { group -> group.fighters.value.map { it.name.value } }
+        )
+    }
 }

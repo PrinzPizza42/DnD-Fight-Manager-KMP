@@ -2,6 +2,7 @@ package de.luca.dnd_fight_manager_kmp
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
+import de.luca.dnd_exchange.EntityRef
 import de.luca.dnd_exchange.ExchangeApp
 import de.luca.dnd_exchange.ExchangeFolder
 import de.luca.dnd_exchange.Fight
@@ -92,24 +93,43 @@ fun startFight(fight: Fight) {
     GroupManager.currentListName.value = fight.name.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_").trim().ifBlank { "encounter" }
 }
 
-/** All players share a group. Every other entity gets its own, so it keeps its color. */
+/** Teams become groups in order. Participants without a team are grouped as before: players together, every other entity on its own. */
 @OptIn(ExperimentalUuidApi::class)
 private fun groupsOf(fight: Fight): List<Group> {
-    val (players, others) = fight.participants.partition { it.type == "PC" }
-    val groups = others.map { it.name to listOf(it) }
-    return (if (players.isEmpty()) groups else listOf("Spieler" to players) + groups).map { (name, members) ->
+    val totals = fight.participants.groupingBy { it.entity }.fold(0) { sum, participant -> sum + participant.count }
+    val nextNumber = mutableMapOf<EntityRef, Int>()
+    val fighters = fight.participants.map { participant ->
+        val start = nextNumber[participant.entity] ?: 1
+        nextNumber[participant.entity] = start + participant.count
+        fightersOf(participant, start, numbered = (totals[participant.entity] ?: 0) > 1)
+    }
+
+    val indexed = fight.participants.withIndex().groupBy { (_, participant) ->
+        participant.team?.takeIf { it in fight.teams.indices }
+    }
+    val teamGroups = fight.teams.mapIndexedNotNull { index, team ->
+        val members = indexed[index].orEmpty()
+        if (members.isEmpty()) null else Triple(team.name, parseColor(team.color), members)
+    }
+    val (players, others) = indexed[null].orEmpty().partition { (_, participant) -> participant.type == "PC" }
+    val ungrouped = (if (players.isEmpty()) emptyList() else listOf("Spieler" to players)) + others.map { it.value.name to listOf(it) }
+    val fallbackGroups = ungrouped.map { (name, members) ->
+        Triple(name, members.firstNotNullOfOrNull { parseColor(it.value.color) }, members)
+    }
+
+    return (teamGroups + fallbackGroups).map { (name, color, members) ->
         val group = Group(
             name = mutableStateOf(name.ifBlank { "?" }),
-            color = mutableStateOf(members.firstNotNullOfOrNull { parseColor(it.color) } ?: Color.random())
+            color = mutableStateOf(color ?: Color.random())
         )
-        members.flatMap(::fightersOf).forEach(group::addFighter)
+        members.flatMap { fighters[it.index] }.forEach(group::addFighter)
         group
     }
 }
 
-private fun fightersOf(participant: Participant): List<Fighter> = List(participant.count) { index ->
+private fun fightersOf(participant: Participant, firstNumber: Int, numbered: Boolean): List<Fighter> = List(participant.count) { index ->
     Fighter(
-        name = mutableStateOf(if (participant.count > 1) "${participant.name} ${index + 1}" else participant.name),
+        name = mutableStateOf(if (numbered) "${participant.name} ${firstNumber + index}" else participant.name),
         extraInfo = mutableStateOf(""),
         initiative = mutableStateOf(0),
         entity = participant.entity,
