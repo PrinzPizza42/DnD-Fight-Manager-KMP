@@ -34,7 +34,7 @@ A fight from the Dungeon Master Manager can contain teams. Each team becomes a g
 
 ## Steps
 
-- [ ] 1. Teams in the exchange format, in both repos
+- [x] 1. Teams in the exchange format, in both repos
   - Change: `Exchange.kt`:
     ```kotlin
     /** Fighters on the same side. [color] looks like "#RRGGBB". */
