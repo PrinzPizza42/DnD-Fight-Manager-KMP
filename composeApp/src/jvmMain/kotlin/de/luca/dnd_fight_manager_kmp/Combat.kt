@@ -119,7 +119,7 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
         if(fighter.entity != null) {
             // Not tied to this row, which disappears when scrolling
             val scope = LocalAppScope.current
-            smallButton(if(entityOpener.isStarting) "Öffnet…" else "Infos") { scope.launch { entityOpener.open(fighter) } }
+            smallButton(if(dungeonMasterLink.isStarting) "Öffnet…" else "Infos") { scope.launch { dungeonMasterLink.open(fighter) } }
         }
 
         if(hp != null) {
@@ -207,7 +207,7 @@ private fun amountField(value: String, onValueChange: (String) -> Unit, onEnter:
 }
 
 @Composable
-private fun combatOverlay(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun combatOverlay(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
             .width(520.dp)

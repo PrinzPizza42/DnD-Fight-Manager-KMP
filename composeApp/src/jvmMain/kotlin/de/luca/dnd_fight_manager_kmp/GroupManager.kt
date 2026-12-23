@@ -34,6 +34,9 @@ object GroupManager {
     var currentRound by mutableStateOf(1)
     var notepad by mutableStateOf("")
 
+    /** Known if the fight was started in the Dungeon Master Manager. */
+    var campaignPath: String? = null
+
     /** Defeated fighters have no turn, unless nobody else is left. */
     fun nextTurn() {
         if (fighters.isEmpty()) return
@@ -99,6 +102,7 @@ object GroupManager {
         groups.forEach { deleteGroupWithAllFighters(it) }
         freeGroup.value.deleteAllFighters()
         freeGroup.value.rule.value = InitiativeRule()
+        campaignPath = null
     }
 
     fun transferFighter(fromGroup: Group, toGroup: Group, fighter: Fighter) {

@@ -64,8 +64,11 @@ data class Fighter(
     val stats: MutableState<CombatStats> = mutableStateOf(CombatStats()),
     val conditions: MutableState<List<Condition>> = mutableStateOf(emptyList()),
     /** False for players, because they still make death saving throws. */
-    val skipWhenDown: MutableState<Boolean> = mutableStateOf(false)
+    val skipWhenDown: MutableState<Boolean> = mutableStateOf(false),
+    /** Such as "PC", "NPC" or "Monster". Null for fighters that were created here. */
+    val entityType: String? = null
 ) {
+    val isPlayer: Boolean get() = entityType == "PC"
     val isDefeated: Boolean get() = skipWhenDown.value && stats.value.hp == 0
 
     @OptIn(ExperimentalUuidApi::class)
@@ -196,7 +199,8 @@ data class Fighter(
             entity,
             initiativeBonus,
             mutableStateOf(stats.value.let { it.copy(hp = it.maxHp ?: it.hp, tempHp = 0) }),
-            skipWhenDown = mutableStateOf(skipWhenDown.value)
+            skipWhenDown = mutableStateOf(skipWhenDown.value),
+            entityType = entityType
         )
     }
 
@@ -211,7 +215,7 @@ data class Fighter(
 
         // Only written if used, so lines without them look like in earlier versions
         val combat = combatToText()
-        if(entity != null || combat != null) parts += listOf(entity?.toText().orEmpty(), initiativeBonus.toString())
+        if(entity != null || combat != null) parts += listOf(entity?.toText(entityType).orEmpty(), initiativeBonus.toString())
         if(combat != null) parts += combat
 
         return parts.joinToString(SEPARATOR)
@@ -233,12 +237,14 @@ data class Fighter(
 }
 
 // Encoded, so names of folders cannot contain a separator
-private fun EntityRef.toText() = listOf(entityId, projectPath.orEmpty()).joinToString(",") { URLEncoder.encode(it, Charsets.UTF_8) }
+private fun EntityRef.toText(type: String?) = listOfNotNull(entityId, projectPath.orEmpty(), type).joinToString(",") { URLEncoder.encode(it, Charsets.UTF_8) }
 
 fun entityRefFromText(text: String): EntityRef? {
     val parts = text.split(",").map { URLDecoder.decode(it, Charsets.UTF_8) }
-    return if (parts.size == 2) EntityRef(parts[0], parts[1].ifEmpty { null }) else null
+    return if (parts.size >= 2) EntityRef(parts[0], parts[1].ifEmpty { null }) else null
 }
+
+fun entityTypeFromText(text: String): String? = text.split(",").getOrNull(2)?.let { URLDecoder.decode(it, Charsets.UTF_8) }?.ifEmpty { null }
 
 fun statsFromText(text: String?): CombatStats {
     val parts = text.orEmpty().split(",").map { it.toIntOrNull() }

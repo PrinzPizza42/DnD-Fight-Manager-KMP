@@ -478,6 +478,7 @@ object Overlay {
                         "Alt + O" to "Kämpfer nach Initiative sortieren",
                         "Alt + E" to "Infos zum aktuellen Kämpfer (Dungeon Master Manager)",
                         "Alt + I" to "Initiative würfeln, Überfall",
+                        "Alt + K" to "Kampf beenden, Ergebnis an den Dungeon Master Manager",
                         "Alt + S" to "Speichern Menü",
                         "Alt + L" to "Laden Menü",
                         "Alt + N" to "Notizen öffnen",

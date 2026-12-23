@@ -7,10 +7,10 @@ import java.io.File
 import java.nio.file.Files
 import kotlin.test.*
 
-class EntityOpenerTest {
-    private val root: File = Files.createTempDirectory("opener").toFile()
+class DungeonMasterLinkTest {
+    private val root: File = Files.createTempDirectory("link").toFile()
     private val exchange = ExchangeFolder(root)
-    private val opener = EntityOpener(exchange, timeoutMs = 3_000)
+    private val link = DungeonMasterLink(exchange, timeoutMs = 3_000)
     private val goblin = Fighter(mutableStateOf("Goblin 2"), entity = EntityRef("7", "/p"))
 
     @BeforeTest
@@ -25,8 +25,8 @@ class EntityOpenerTest {
     @Test
     fun theRunningAppGetsTheEntity() = runBlocking {
         exchange.markRunning(ExchangeApp.DUNGEON_MASTER_MANAGER)!!.use {
-            opener.open(goblin)
-            opener.open(Fighter())
+            link.open(goblin)
+            link.open(Fighter())
         }
         assertEquals(listOf(EntityRequest(EntityRef("7", "/p"), "Goblin 2")), exchange.takeEntityRequests())
         assertFalse(Overlay.isActive)
@@ -36,7 +36,7 @@ class EntityOpenerTest {
     fun aFailureIsReportedAfterOpenQuestions() = runBlocking {
         Overlay.showDeleteEverythingOverlay()
         val question = Overlay.activeOverlay.value
-        val opening = launch { opener.open(goblin) }
+        val opening = launch { link.open(goblin) }
         delay(600)
         assertSame(question, Overlay.activeOverlay.value)
         Overlay.closeOverlay()
@@ -52,12 +52,29 @@ class EntityOpenerTest {
                 "java.nio.file.Files.createTempFile(java.nio.file.Path.of(a[0]), \"started\", \"\"); Thread.sleep(20000); } }"
         ) }
         exchange.saveStartCommand(ExchangeApp.DUNGEON_MASTER_MANAGER, listOf(java, source.path, root.path), System.getenv("LD_LIBRARY_PATH"))
-        val first = launch { opener.open(goblin) }
-        withTimeout(2_000) { while (!opener.isStarting) delay(10) }
-        withTimeout(1_000) { opener.open(goblin) }
+        val first = launch { link.open(goblin) }
+        withTimeout(2_000) { while (!link.isStarting) delay(10) }
+        withTimeout(1_000) { link.open(goblin) }
         first.join()
-        assertFalse(opener.isStarting)
+        assertFalse(link.isStarting)
         assertEquals(1, root.listFiles()!!.count { it.name.startsWith("started") })
         assertEquals(2, exchange.takeEntityRequests().size)
+    }
+
+    private val result = FightResult("x", "2026-12-23T20:15", 1, null, "", emptyList(), emptyList())
+
+    @Test
+    fun aResultIsStoredEvenIfTheOtherAppCannotBeOpened() = runBlocking {
+        var isSent = false
+        link.finish(result) { isSent = true }
+        assertTrue(isSent && Overlay.isActive)
+        assertEquals(result, exchange.waitingResults().single().result.getOrThrow())
+    }
+
+    @Test
+    fun aResultThatCannotBeStoredKeepsTheFight() = runBlocking {
+        File(root, "results").writeText("in the way")
+        link.finish(result) { fail("not sent") }
+        assertTrue(Overlay.isActive)
     }
 }

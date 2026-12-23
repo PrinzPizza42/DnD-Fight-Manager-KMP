@@ -31,6 +31,7 @@ object KeyBinds {
     val helpMenu = mutableStateOf(false)
     val initiativeMenu = mutableStateOf(false)
     val showEntity = mutableStateOf(false)
+    val endFight = mutableStateOf(false)
 
     fun onKeyPress(event: KeyEvent): Boolean {
         val isAltPressed = event.isAltPressed
@@ -85,6 +86,14 @@ object KeyBinds {
                     Key.E -> {
                         if (isAltPressed) {
                             showEntity.value = true
+                            return true
+                        }
+                        return false
+                    }
+
+                    Key.K -> {
+                        if (isAltPressed) {
+                            endFight.value = true
                             return true
                         }
                         return false
@@ -193,6 +202,11 @@ object KeyBinds {
 
                     Key.E -> {
                         showEntity.value = false
+                        return isAltPressed
+                    }
+
+                    Key.K -> {
+                        endFight.value = false
                         return isAltPressed
                     }
 

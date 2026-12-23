@@ -76,7 +76,8 @@ import kotlinx.coroutines.launch
 @OptIn(ExperimentalUuidApi::class, ExperimentalSharedTransitionApi::class, ExperimentalFoundationApi::class)
 @Composable
 fun App(title: MutableState<String>) {
-    MaterialTheme {
+    val scope = rememberCoroutineScope()
+    MaterialTheme { CompositionLocalProvider(LocalAppScope provides scope) {
         LaunchedEffect(currentListName.value) {
             title.value = "DnD-Fight-Manager-KMP - ${currentListName.value}"
         }
@@ -93,10 +94,9 @@ fun App(title: MutableState<String>) {
             Column(Modifier.fillMaxSize()) {
                 topBar()
 
-                val scope = rememberCoroutineScope()
-                CompositionLocalProvider(LocalAppScope provides scope) { fightersList(Modifier.weight(1f)) }
+                fightersList(Modifier.weight(1f))
                 LaunchedEffect(KeyBinds.showEntity.value) {
-                    if(KeyBinds.showEntity.value) GroupManager.fighters.getOrNull(currentIndex)?.let { scope.launch { entityOpener.open(it) } }
+                    if(KeyBinds.showEntity.value) GroupManager.fighters.getOrNull(currentIndex)?.let { scope.launch { dungeonMasterLink.open(it) } }
                 }
 
                 bottomBar()
@@ -120,7 +120,7 @@ fun App(title: MutableState<String>) {
                 overlayContent()
             }
         }
-    }
+    } }
 }
 
 @Composable
@@ -297,6 +297,8 @@ fun extraMenusPopup() {
     if(showNotepadPopup.value) notepadPopUp(showNotepadPopup)
     LaunchedEffect(KeyBinds.notepad.value) { if(KeyBinds.notepad.value) showNotepadPopup.value = true }
     if(showTemplatesPopup.value) templatesPopUp(showTemplatesPopup)
+    val scope = LocalAppScope.current
+    LaunchedEffect(KeyBinds.endFight.value) { if(KeyBinds.endFight.value) showEndFightOverlay(scope) }
     LaunchedEffect(KeyBinds.initiativeMenu.value) { if(KeyBinds.initiativeMenu.value) showInitiativeOverlay() }
     LaunchedEffect(KeyBinds.templates.value) { if(KeyBinds.templates.value) showTemplatesPopup.value = true }
     LaunchedEffect(KeyBinds.deleteCurrentFighter.value) {
@@ -354,6 +356,24 @@ fun extraMenusPopup() {
                             .padding(vertical = 20.dp)
                     )
                     Text(modifier = Modifier.padding(5.dp), text = "Initiative würfeln")
+                }
+            }
+            // End fight
+            DropdownMenuItem(
+                onClick = {
+                    showEndFightOverlay(scope)
+                    expanded.value = false
+                }
+            ) {
+                Row {
+                    Box(
+                        Modifier
+                            .fillMaxHeight()
+                            .width(15.dp)
+                            .background(Color.White, RoundedCornerShape(4.dp))
+                            .padding(vertical = 20.dp)
+                    )
+                    Text(modifier = Modifier.padding(5.dp), text = "Kampf beenden")
                 }
             }
             // Copy Fighter

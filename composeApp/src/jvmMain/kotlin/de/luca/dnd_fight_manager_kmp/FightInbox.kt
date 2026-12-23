@@ -88,6 +88,7 @@ fun startFight(fight: Fight) {
     GroupManager.currentIndex = 0
     GroupManager.currentRound = 1
     GroupManager.notepad = fight.notes
+    GroupManager.campaignPath = fight.projectPath
     // Nothing is rolled without asking
     if (GroupManager.groups.any { it.rule.value.mode != InitiativeMode.MANUAL }) showInitiativeOverlay()
     // Suggested when saving, so the fight does not overwrite the one that was loaded before
@@ -118,7 +119,8 @@ private fun fightersOf(participant: Participant): List<Fighter> = List(participa
         entity = participant.entity,
         initiativeBonus = participant.initiativeBonus,
         stats = mutableStateOf(participant.stats.let { it.copy(hp = it.hp ?: it.maxHp) }),
-        skipWhenDown = mutableStateOf(participant.type != "PC")
+        skipWhenDown = mutableStateOf(participant.type != "PC"),
+        entityType = participant.type
     )
 }
 
