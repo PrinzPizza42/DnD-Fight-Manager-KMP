@@ -160,7 +160,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh FightLogTest`
   - Commit: "Record who joins and leaves a fight"
 
-- [ ] 5. Window with the rounds, notes and undo
+- [x] 5. Window with the rounds, notes and undo
   - New: `FightLogOverlay.kt`: `fun showFightLogOverlay()` with `combatOverlay("Verlauf")`, a `textField`, the button for undo and a `LazyColumn` with `heightIn(max = 300.dp)`. And `internal fun FightEvent.describe(): String`:
     - `DAMAGE` "Liufre → Boss: 12 Schaden, TP 28/40", at 0 "..., gefallen". `HEALING` "Mira: 5 geheilt, TP 17/20". `HP_SET` "Boss: TP 10/40"
     - `CONDITION_ADDED` "Liufre → Boss: Vergiftet (3 Züge)", "(1 Zug)", without a limit no brackets. `CONDITION_REMOVED` "Boss: nicht mehr Vergiftet"

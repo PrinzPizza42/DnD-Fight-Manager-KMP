@@ -300,4 +300,52 @@ class FightLogTest {
         GroupManager.transferFighter(GroupManager.freeGroup.value, targetGroup, goblin)
         assertTrue(FightLog.entries.isEmpty())
     }
+
+    @Test
+    fun undoOfHpSetRestoresMaxHpWhileDamageAndHealingKeepIt() {
+        val ork = fighter("Ork", hp = 20, maxHp = 20, armorClass = 14)
+
+        FightLog.changeStats(ork, FightEventKind.HP_SET, null, CombatStats(armorClass = 16, maxHp = 10, hp = 10))
+        FightLog.undo()
+        assertEquals(CombatStats(armorClass = 16, maxHp = 20, hp = 20), ork.stats.value)
+
+        FightLog.changeStats(ork, FightEventKind.DAMAGE, 5, ork.stats.value.damage(5))
+        FightLog.changeStats(ork, FightEventKind.HP_SET, null, ork.stats.value.copy(maxHp = 25, armorClass = 18))
+        FightLog.undo()
+        assertEquals(CombatStats(armorClass = 18, maxHp = 25, hp = 20), ork.stats.value)
+
+        ork.stats.value = CombatStats(armorClass = 18, maxHp = 20, hp = 10)
+        FightLog.changeStats(ork, FightEventKind.HEALING, 5, ork.stats.value.heal(5))
+        FightLog.changeStats(ork, FightEventKind.HP_SET, null, ork.stats.value.copy(maxHp = 30, armorClass = 19))
+        FightLog.undo()
+        assertEquals(CombatStats(armorClass = 19, maxHp = 30, hp = 10), ork.stats.value)
+    }
+
+    @Test
+    fun describeFormatsEveryEventKind() {
+        assertEquals("Liufre → Boss: 12 Schaden, TP 28/40", FightEvent(2, FightEventKind.DAMAGE, "Boss", "Liufre", 12, 28, 40).describe())
+        assertEquals("Liufre → Boss: 12 Schaden, gefallen", FightEvent(2, FightEventKind.DAMAGE, "Boss", "Liufre", 12, 0, 40).describe())
+        assertEquals("Mira: 5 geheilt, TP 17/20", FightEvent(2, FightEventKind.HEALING, "Mira", null, 5, 17, 20).describe())
+        assertEquals("Boss: TP 10/40", FightEvent(2, FightEventKind.HP_SET, "Boss", null, null, 10, 40).describe())
+        assertEquals("Liufre → Boss: Vergiftet (3 Züge)", FightEvent(2, FightEventKind.CONDITION_ADDED, "Boss", "Liufre", 3, text = "Vergiftet").describe())
+        assertEquals("Liufre → Boss: Vergiftet (1 Zug)", FightEvent(2, FightEventKind.CONDITION_ADDED, "Boss", "Liufre", 1, text = "Vergiftet").describe())
+        assertEquals("Liufre → Boss: Vergiftet", FightEvent(2, FightEventKind.CONDITION_ADDED, "Boss", "Liufre", null, text = "Vergiftet").describe())
+        assertEquals("Boss: nicht mehr Vergiftet", FightEvent(2, FightEventKind.CONDITION_REMOVED, "Boss", text = "Vergiftet").describe())
+        assertEquals("Ork kommt dazu", FightEvent(2, FightEventKind.JOINED, "Ork").describe())
+        assertEquals("Ork verlässt den Kampf", FightEvent(2, FightEventKind.LEFT, "Ork").describe())
+        assertEquals("Notiz: Die Brücke stürzt ein", FightEvent(3, FightEventKind.NOTE, null, text = "Die Brücke stürzt ein").describe())
+    }
+
+    @Test
+    fun notesIgnoreBlankCutTo200AndCanBeUndone() {
+        FightLog.note("")
+        FightLog.note("   ")
+        assertTrue(FightLog.entries.isEmpty())
+
+        FightLog.note("a".repeat(300))
+        assertEquals("a".repeat(200), FightLog.entries.single().event.text)
+
+        FightLog.undo()
+        assertTrue(FightLog.entries.isEmpty())
+    }
 }

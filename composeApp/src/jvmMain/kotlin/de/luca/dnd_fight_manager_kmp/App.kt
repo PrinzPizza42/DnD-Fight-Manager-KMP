@@ -311,6 +311,8 @@ fun extraMenusPopup() {
     if(showTemplatesPopup.value) templatesPopUp(showTemplatesPopup)
     val scope = LocalAppScope.current
     LaunchedEffect(KeyBinds.endFight.value) { if(KeyBinds.endFight.value) showEndFightOverlay(scope) }
+    LaunchedEffect(KeyBinds.fightLog.value) { if(KeyBinds.fightLog.value) showFightLogOverlay() }
+    LaunchedEffect(KeyBinds.undo.value) { if(KeyBinds.undo.value) FightLog.undo() }
     LaunchedEffect(KeyBinds.templates.value) { if(KeyBinds.templates.value) showTemplatesPopup.value = true }
     LaunchedEffect(KeyBinds.deleteCurrentFighter.value) {
         if(KeyBinds.deleteCurrentFighter.value) {
@@ -350,6 +352,24 @@ fun extraMenusPopup() {
                             .padding(vertical = 20.dp)
                     )
                     Text(modifier = Modifier.padding(5.dp), text = "Hotkeys")
+                }
+            }
+            // Fight log
+            DropdownMenuItem(
+                onClick = {
+                    showFightLogOverlay()
+                    expanded.value = false
+                }
+            ) {
+                Row {
+                    Box(
+                        Modifier
+                            .fillMaxHeight()
+                            .width(15.dp)
+                            .background(Color.White, RoundedCornerShape(4.dp))
+                            .padding(vertical = 20.dp)
+                    )
+                    Text(modifier = Modifier.padding(5.dp), text = "Verlauf und Rundennotiz")
                 }
             }
             // End fight

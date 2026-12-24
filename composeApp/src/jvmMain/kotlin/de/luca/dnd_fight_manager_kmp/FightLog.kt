@@ -50,7 +50,12 @@ object FightLog {
                 isPlayer = fighter.isPlayer,
                 undo = {
                     if (isPresent(fighter)) {
-                        fighter.stats.value = fighter.stats.value.copy(hp = old.hp, tempHp = old.tempHp)
+                        val current = fighter.stats.value
+                        fighter.stats.value = current.copy(
+                            hp = old.hp,
+                            tempHp = old.tempHp,
+                            maxHp = if (kind == FightEventKind.HP_SET) old.maxHp else current.maxHp
+                        )
                     }
                 }
             )
