@@ -183,7 +183,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh FightLogTest CombatTest`
   - Commit: "Choose who caused damage and conditions"
 
-- [ ] 7. Send it
+- [x] 7. Send it
   - Change: `EndFight.kt`: `fightResult` gets the last parameters `withEvents: Boolean = true, isShort: Boolean = false` and fills `events`, empty if false or without a log. `hp` and `maxHp` are null for `isPlayer`, except `hp` 0. `rounds` is `FightLog.round`, also in the text "Runde ...".
   - Change: `showEndFightOverlay`: one row with both checkboxes below the one for notes. "kurz" only while the first one is ticked. Reduce `heightIn(max = 144.dp)` to `108.dp`, so the button stays visible in the default window.
   - Test: `EndFightTest`: with an entry, `withEvents` true and false. A character with 7 damage: `hp` null, at 0: `hp` 0. An Ork keeps its HP. Restored in round 6, now round 2: `rounds` is 7.
@@ -199,7 +199,7 @@ Each step compiles, is tested and gets its own commit.
 
 ## Done when
 
-- [ ] `./check.sh` passes in both repos. It also compares `Exchange.kt`, so both repos must be on `fight-log`.
+- [x] `./check.sh` passes in both repos. It also compares `Exchange.kt`, so both repos must be on `fight-log`.
 - [ ] Click through by the user, in the default window size:
   1. Two rounds with damage, healing and a condition, once with another author.
   2. Alt+R, type a note, Enter. Alt+Z twice.

@@ -87,4 +87,41 @@ class EndFightTest {
         val teams = fightResult("x", true, false, emptyMap()).fighters.associate { it.name to it.team }
         assertEquals(mapOf("Goblin" to "Bande", "Wache" to "Helden", "Frei" to null, "Leer" to null), teams)
     }
+
+    @Test
+    fun theResultContainsTheEventsWithoutPlayerHp() {
+        start(participant("1", "Mira", "PC"), participant("2", "Ork", "Monster"))
+        val mira = fighter("Mira")
+        val ork = fighter("Ork")
+        FightLog.changeStats(mira, FightEventKind.DAMAGE, 7, mira.stats.value.damage(7), ork)
+        FightLog.changeStats(mira, FightEventKind.DAMAGE, 13, mira.stats.value.damage(13), ork)
+        FightLog.changeStats(ork, FightEventKind.DAMAGE, 5, ork.stats.value.damage(5), mira)
+
+        val with = fightResult("x", true, false, emptyMap(), withEvents = true, isShort = true)
+        assertTrue(with.isShortLog)
+        assertEquals(
+            listOf(
+                FightEvent(1, FightEventKind.DAMAGE, "Mira", "Ork", 7, hp = null, maxHp = null),
+                FightEvent(1, FightEventKind.DAMAGE, "Mira", "Ork", 13, hp = 0, maxHp = null),
+                FightEvent(1, FightEventKind.DAMAGE, "Ork", "Mira", 5, hp = 15, maxHp = 20)
+            ),
+            with.events
+        )
+
+        val withoutEvents = fightResult("x", true, false, emptyMap(), withEvents = false, isShort = true)
+        assertEquals(emptyList(), withoutEvents.events)
+        assertFalse(withoutEvents.isShortLog)
+
+        val withoutLog = fightResult("x", false, false, emptyMap(), withEvents = true, isShort = true)
+        assertEquals(emptyList(), withoutLog.events)
+        assertFalse(withoutLog.isShortLog)
+    }
+
+    @Test
+    fun roundsIncludesRestoredRoundOffset() {
+        start(participant("1", "Mira", "PC"))
+        FightLog.restore(6, emptyList())
+        GroupManager.currentRound = 2
+        assertEquals(7, fightResult("x", true, false, emptyMap()).rounds)
+    }
 }

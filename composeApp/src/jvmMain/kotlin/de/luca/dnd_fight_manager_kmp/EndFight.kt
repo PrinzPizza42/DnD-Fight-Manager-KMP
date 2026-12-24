@@ -45,10 +45,17 @@ fun fightersWithOutcome(): List<Fighter> = GroupManager.fighters
     .mapNotNull { it.singleOrNull() }
 
 /** [outcomes] contains the fighters whose state is kept, and whether they are dead. */
-fun fightResult(name: String, withLog: Boolean, withNotes: Boolean, outcomes: Map<Fighter, Boolean>) = FightResult(
+fun fightResult(
+    name: String,
+    withLog: Boolean,
+    withNotes: Boolean,
+    outcomes: Map<Fighter, Boolean>,
+    withEvents: Boolean = true,
+    isShort: Boolean = false
+) = FightResult(
     name = name.trim().ifBlank { "Kampf" },
     endedAt = LocalDateTime.now().truncatedTo(ChronoUnit.MINUTES).toString(),
-    rounds = GroupManager.currentRound,
+    rounds = FightLog.round,
     projectPath = if(withLog) campaignPath() else null,
     notes = if(withNotes) GroupManager.notepad else "",
     fighters = GroupManager.fighters.map { fighter ->
@@ -60,7 +67,13 @@ fun fightResult(name: String, withLog: Boolean, withNotes: Boolean, outcomes: Ma
         val stats = fighter.stats.value
         val isHurt = stats.hp != null && (stats.maxHp == null || stats.hp!! < stats.maxHp!!)
         EntityOutcome(fighter.entity!!, fighter.name.value, stats.hp.takeIf { isHurt && !isDead }, isDead)
-    }
+    },
+    events = if(withLog && withEvents) FightLog.entries.map { entry ->
+        val event = entry.event
+        // Players can see the campaign log, so hide character HP except when they drop to 0
+        if(entry.isPlayer) event.copy(hp = event.hp?.takeIf { it == 0 }, maxHp = null) else event
+    } else emptyList(),
+    isShortLog = withLog && withEvents && isShort
 )
 
 private fun clearFight() {
@@ -78,6 +91,8 @@ fun showEndFightOverlay(scope: CoroutineScope) = Overlay.showOverlay({
     var name by remember { mutableStateOf(TextFieldValue(GroupManager.currentListName.value)) }
     var withLog by remember { mutableStateOf(canLog) }
     var withNotes by remember { mutableStateOf(GroupManager.notepad.isNotBlank()) }
+    var withEvents by remember { mutableStateOf(true) }
+    var isShort by remember { mutableStateOf(false) }
     var clearAfterwards by remember { mutableStateOf(false) }
     // A monster is often a template for many, so it only keeps its wounds if the user wants that
     val chosen = remember { mutableStateMapOf<Fighter, Boolean>().apply { candidates.forEach { put(it, it.entityType == "NPC" && it.stats.value.hp != null) } } }
@@ -91,7 +106,7 @@ fun showEndFightOverlay(scope: CoroutineScope) = Overlay.showOverlay({
 
         val down = GroupManager.fighters.filter { it.stats.value.hp == 0 }
         Text(
-            "Runde ${GroupManager.currentRound}, ${GroupManager.fighters.size} Kämpfer" +
+            "Runde ${FightLog.round}, ${GroupManager.fighters.size} Kämpfer" +
                 if(down.isEmpty()) "" else ". Bei 0 TP: ${down.joinToString { it.name.value }}",
             maxLines = 2,
             overflow = TextOverflow.Ellipsis
@@ -100,12 +115,18 @@ fun showEndFightOverlay(scope: CoroutineScope) = Overlay.showOverlay({
         Column {
             checkRow("Protokoll in der Kampagne speichern", withLog, isEnabled = canLog) { withLog = it }
             if(withLog && GroupManager.notepad.isNotBlank()) checkRow("Notizen ins Protokoll übernehmen", withNotes) { withNotes = it }
+            if(withLog && FightLog.entries.isNotEmpty()) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    checkRow("Rundenverlauf ins Protokoll übernehmen", withEvents, Modifier.weight(1f)) { withEvents = it }
+                    if(withEvents) checkRow("kurz", isShort) { isShort = it }
+                }
+            }
         }
 
         if(candidates.isNotEmpty()) {
             Text("Zustand im Dungeon Master Manager merken:")
             // Leaves the button visible in the default window
-            Column(Modifier.heightIn(max = 144.dp).verticalScroll(rememberScrollState())) {
+            Column(Modifier.heightIn(max = 108.dp).verticalScroll(rememberScrollState())) {
                 candidates.forEach { fighter ->
                     val stats = fighter.stats.value
                     val hp = stats.hp?.let { " (TP $it" + stats.maxHp?.let { max -> "/$max" }.orEmpty() + ")" }.orEmpty()
@@ -121,7 +142,7 @@ fun showEndFightOverlay(scope: CoroutineScope) = Overlay.showOverlay({
         val outcomes = candidates.filter { chosen[it] == true }.associateWith { dead[it] == true }
         Button(
             onClick = {
-                val result = fightResult(name.text, withLog, withNotes, outcomes)
+                val result = fightResult(name.text, withLog, withNotes, outcomes, withEvents, isShort)
                 val clear = clearAfterwards
                 Overlay.closeOverlay()
                 scope.launch { dungeonMasterLink.finish(result) { if(clear) clearFight() } }

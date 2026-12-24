@@ -9,6 +9,7 @@ A Desktop application built with **Kotlin Multiplatform** and **Compose Multipla
 - **Fighter Management:** Add individual fighters, track their stats, and automatically sort them by initiative.
 - **Hit Points & Conditions:** Track HP, temporary HP and AC per fighter, apply damage and healing, and add conditions that count down by the turns of the fighter. Defeated monsters are skipped.
 - **Turn Tracking:** Easily navigate through the initiative order. The app keeps track of the current fighter and automatically increments the round counter when a full round is completed.
+- **Fight Log:** Automatically records damage, healing, conditions, arrivals, and round notes with undo support, saves them with the fight, and sends them to the Dungeon Master Manager.
 - **Save & Load:** Persist your encounter data by saving and loading it, so you never lose your progress during a session.
 - **Notepad:** A built-in notepad for keeping track of encounter-specific notes or GM secrets.
 - **Clear All Data:** Reset the entire application (without touching the saves) by clearing all fighters and groups.
