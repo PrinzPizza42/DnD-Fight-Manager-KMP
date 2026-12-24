@@ -61,6 +61,7 @@ import de.luca.dnd_exchange.FightEvent
 import de.luca.dnd_exchange.FightEventKind
 import de.luca.dnd_fight_manager_kmp.Overlay.closeOverlay
 import de.luca.dnd_fight_manager_kmp.hotkeys.KeyBinds
+import java.io.IOException
 import java.io.PrintWriter
 import java.net.URLDecoder
 import java.net.URLEncoder
@@ -113,6 +114,12 @@ object Data {
                 }
 
                 var fileNameState by remember { mutableStateOf(TextFieldValue(currentListName.value)) }
+                fun confirmSave() {
+                    if (save(fileNameState.text)) {
+                        currentListName.value = fileNameState.text
+                        onClose()
+                    }
+                }
 
                 Spacer(modifier = Modifier.height(10.dp))
 
@@ -121,21 +128,13 @@ object Data {
                     { newText -> fileNameState = newText },
                     "Dateiname (ohne .txt)",
                     Modifier.fillMaxWidth(),
-                    {
-                        save(fileNameState.text)
-                        currentListName.value = fileNameState.text
-                        onClose()
-                    }
+                    ::confirmSave
                 )
 
                 Box(Modifier.weight(1f))
                 Row(modifier = Modifier.padding(top = 10.dp).fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
                     Button(
-                        onClick = {
-                            save(fileNameState.text)
-                            currentListName.value = fileNameState.text
-                            onClose()
-                        },
+                        onClick = ::confirmSave,
                         content = {
                             Text("Speichern")
                             Icon(
@@ -276,13 +275,13 @@ object Data {
     }
 
     @OptIn(ExperimentalUuidApi::class)
-    internal fun save(fileName: String) {
+    internal fun save(fileName: String): Boolean {
         secureFolders()
 
         val finalName = if (fileName.endsWith(".txt")) fileName else "$fileName.txt"
         val file = folder.resolve(finalName).toFile()
 
-        try {
+        return try {
             file.printWriter().use { out ->
                 // Free Group always first
                 saveGroup(GroupManager.freeGroup.value, out)
@@ -305,11 +304,16 @@ object Data {
                 GroupManager.notepad.lines().forEach { line ->
                     out.println("= $line")
                 }
+                if (out.checkError()) throw IOException("Die Datei konnte nicht geschrieben werden")
             }
             println("Erfolgreich gespeichert unter: ${file.absolutePath}")
+            Notices.show("Gespeichert: ${finalName.removeSuffix(".txt")}")
+            true
         } catch (e: Exception) {
             e.printStackTrace()
             println("Fehler beim Speichern: ${e.message}")
+            Notices.show("Speichern fehlgeschlagen: ${e.message ?: e.javaClass.simpleName}", isError = true)
+            false
         }
     }
 

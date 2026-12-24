@@ -120,6 +120,7 @@ fun App(title: MutableState<String>) {
                 overlayContent()
             }
         }
+        noticeHost()
     } }
 }
 
@@ -312,7 +313,7 @@ fun extraMenusPopup() {
     val scope = LocalAppScope.current
     LaunchedEffect(KeyBinds.endFight.value) { if(KeyBinds.endFight.value) showEndFightOverlay(scope) }
     LaunchedEffect(KeyBinds.fightLog.value) { if(KeyBinds.fightLog.value) showFightLogOverlay() }
-    LaunchedEffect(KeyBinds.undo.value) { if(KeyBinds.undo.value) FightLog.undo() }
+    LaunchedEffect(KeyBinds.undo.value) { if(KeyBinds.undo.value) undoWithNotice() }
     LaunchedEffect(KeyBinds.templates.value) { if(KeyBinds.templates.value) showTemplatesPopup.value = true }
     LaunchedEffect(KeyBinds.deleteCurrentFighter.value) {
         if(KeyBinds.deleteCurrentFighter.value) {
@@ -448,8 +449,7 @@ fun extraMenusPopup() {
             DropdownMenuItem(
                 onClick = {
                     expanded.value = false
-                    GroupManager.deleteEverything()
-                    FightLog.clear()
+                    Overlay.showDeleteEverythingOverlay()
                 }
             ) {
                 Row {
@@ -837,12 +837,12 @@ fun currentFighterManagement() {
     // One Index forth
     LaunchedEffect(KeyBinds.nextFighter.value) {
         if(KeyBinds.nextFighter.value && GroupManager.fighters.isNotEmpty()) {
-            GroupManager.nextTurn()
+            advanceTurn()
         }
     }
     Button(
         onClick = {
-            GroupManager.nextTurn()
+            advanceTurn()
         },
         content = { Icon(
             imageVector = Icons.AutoMirrored.Default.ArrowRight,

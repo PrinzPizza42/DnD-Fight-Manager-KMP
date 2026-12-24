@@ -28,6 +28,7 @@ class FightInboxTest {
         GroupManager.notepad = ""
         Overlay.closeOverlay()
         FightLog.clear()
+        Notices.clear()
     }
 
     @AfterTest

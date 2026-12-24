@@ -158,7 +158,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh FightLogTest`
   - Commit: "Undo everything from one click together"
 
-- [ ] 3. Messages
+- [x] 3. Messages
   - New: `Notices.kt`
     ```kotlin
     class Notice(val text: String, val isError: Boolean, val action: Int?) { val id = Uuid.random() }

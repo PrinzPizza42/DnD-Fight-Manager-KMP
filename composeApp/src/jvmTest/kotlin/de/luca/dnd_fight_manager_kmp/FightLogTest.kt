@@ -16,6 +16,7 @@ class FightLogTest {
         GroupManager.notepad = ""
         Overlay.closeOverlay()
         FightLog.clear()
+        Notices.clear()
     }
 
     private fun fighter(name: String, hp: Int? = 20, maxHp: Int? = hp, tempHp: Int = 0, armorClass: Int? = null, entityType: String? = null) =

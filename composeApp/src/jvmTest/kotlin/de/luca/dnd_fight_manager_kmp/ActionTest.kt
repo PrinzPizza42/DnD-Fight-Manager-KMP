@@ -18,6 +18,7 @@ class ActionTest {
         GroupManager.notepad = ""
         Overlay.closeOverlay()
         FightLog.clear()
+        Notices.clear()
     }
 
     private fun fighter(name: String, hp: Int? = 20, maxHp: Int? = hp, group: Group = GroupManager.freeGroup.value, skip: Boolean = true) =

@@ -169,7 +169,10 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
                     amountFocus.requestFocus()
                     return
                 }
-                FightLog.changeStats(fighter, kind, number, change(fighter.stats.value, number), source)
+                val oldHp = fighter.stats.value.hp
+                val updated = change(fighter.stats.value, number)
+                FightLog.changeStats(fighter, kind, number, updated, source)
+                if(oldHp != null && oldHp > 0 && updated.hp == 0) showFallen(listOf(fighter))
                 amount = ""
                 chosen = null
                 menuFocusRequester.requestFocus()

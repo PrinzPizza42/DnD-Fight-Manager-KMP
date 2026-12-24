@@ -135,7 +135,7 @@ fun showFightLogOverlay() = Overlay.showOverlay({
         val undoableEvents = FightLog.undoableEvents
         if (undoableEvents.isNotEmpty()) {
             OutlinedButton(
-                onClick = { FightLog.undo() },
+                onClick = { undoWithNotice() },
                 modifier = Modifier.fillMaxWidth(),
                 colors = ButtonDefaults.outlinedButtonColors(
                     containerColor = Color.White,

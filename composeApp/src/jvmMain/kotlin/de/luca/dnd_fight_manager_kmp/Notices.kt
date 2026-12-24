@@ -1,0 +1,163 @@
+package de.luca.dnd_fight_manager_kmp
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import de.luca.dnd_fight_manager_kmp.hotkeys.KeyBinds.menuFocusRequester
+import kotlinx.coroutines.delay
+import kotlin.uuid.ExperimentalUuidApi
+import kotlin.uuid.Uuid
+
+@OptIn(ExperimentalUuidApi::class)
+class Notice(val text: String, val isError: Boolean, val action: Int?) {
+    val id = Uuid.random()
+}
+
+object Notices {
+    private val _all = mutableStateListOf<Notice>()
+    val all: List<Notice> = _all
+
+    fun show(text: String, isError: Boolean = false, action: Int? = null) {
+        while (_all.size >= 3) _all.removeAt(0)
+        _all.add(Notice(text, isError, action))
+    }
+
+    fun close(notice: Notice) {
+        _all.remove(notice)
+    }
+
+    fun clear() {
+        _all.clear()
+    }
+}
+
+fun undoWithNotice() {
+    val undoneAction = FightLog.undoable?.action
+    val undone = FightLog.undo()
+    if (undone.isEmpty()) {
+        Notices.show("Es gibt nichts rückgängig zu machen")
+        return
+    }
+    if (undoneAction != null) {
+        Notices.all.filter { it.action == undoneAction }.forEach(Notices::close)
+    }
+    Notices.show("Rückgängig gemacht: ${undone.describeAction()}")
+}
+
+fun showFallen(fallen: List<Fighter>) {
+    if (fallen.isEmpty()) return
+    val text = if (fallen.size == 1) {
+        "${fallen.single().name.value} ist bei 0 TP"
+    } else {
+        "${fallen.joinToString(", ") { it.name.value }} sind bei 0 TP"
+    }
+    Notices.show(text, action = FightLog.undoable?.action)
+}
+
+fun advanceTurn() {
+    val activeBefore = GroupManager.fighters.mapIndexedNotNull { index, fighter ->
+        if (fighter.isDefeated) return@mapIndexedNotNull null
+        val isTurnOver = index < GroupManager.currentIndex
+        val active = fighter.conditions.value.filter { (it.remaining(isTurnOver) ?: -1) > 0 }
+        if (active.isEmpty()) null else fighter to active
+    }
+    GroupManager.nextTurn()
+    val ended = activeBefore.flatMap { (fighter, conditions) ->
+        if (fighter.isDefeated) return@flatMap emptyList()
+        val index = GroupManager.fighters.indexOfFirst { it === fighter }
+        if (index < 0) return@flatMap emptyList()
+        val isTurnOver = index < GroupManager.currentIndex
+        conditions.filter { it.remaining(isTurnOver) == 0 }.map { "${it.name} ist vorbei: ${fighter.name.value}" }
+    }
+    if (ended.isNotEmpty()) Notices.show(ended.joinToString(", "))
+}
+
+@OptIn(ExperimentalUuidApi::class)
+@Composable
+fun noticeHost() {
+    val atTop = Overlay.isActive
+    Box(
+        Modifier
+            .fillMaxSize()
+            .padding(
+                top = if (atTop) 5.dp else 0.dp,
+                bottom = if (atTop) 0.dp else 70.dp,
+                start = 10.dp,
+                end = 10.dp
+            ),
+        contentAlignment = if (atTop) Alignment.TopCenter else Alignment.BottomCenter
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Notices.all.forEach { notice ->
+                key(notice.id) {
+                    LaunchedEffect(Unit) {
+                        if (!notice.isError) {
+                            delay(6000)
+                            Notices.close(notice)
+                        }
+                    }
+                    Row(
+                        Modifier
+                            .widthIn(max = 480.dp)
+                            .shadow(4.dp, RoundedCornerShape(8.dp))
+                            .background(if (notice.isError) Color(0xFFB00020) else Color(0xFF323232), RoundedCornerShape(8.dp))
+                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            notice.text,
+                            color = Color.White,
+                            maxLines = 3,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false)
+                        )
+                        if (notice.action != null && FightLog.undoable?.action == notice.action) {
+                            TextButton(
+                                onClick = {
+                                    undoWithNotice()
+                                    if (!Overlay.isActive) menuFocusRequester.requestFocus()
+                                },
+                                colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            ) { Text("Rückgängig") }
+                        }
+                        if (notice.isError) {
+                            TextButton(
+                                onClick = {
+                                    Notices.close(notice)
+                                    if (!Overlay.isActive) menuFocusRequester.requestFocus()
+                                },
+                                colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            ) { Text("Schließen") }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
