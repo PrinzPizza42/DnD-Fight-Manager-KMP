@@ -247,7 +247,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh ActionTest CombatTest`
   - Commit: "Add and remove conditions of several fighters at once"
 
-- [ ] 6. Saved conditions
+- [x] 6. Saved conditions
   - New: `SavedConditions.kt`
     ```kotlin
     data class SavedCondition(val name: String, val turns: Int?)

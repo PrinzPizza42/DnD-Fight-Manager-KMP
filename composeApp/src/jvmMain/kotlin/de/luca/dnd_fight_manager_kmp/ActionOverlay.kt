@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.luca.dnd_exchange.CombatStats
 import de.luca.dnd_exchange.FightEventKind
+import kotlinx.coroutines.launch
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
@@ -152,9 +153,11 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
     var amount by remember { mutableStateOf("") }
     var turns by remember { mutableStateOf(TextFieldValue("")) }
     var ownName by remember { mutableStateOf(TextFieldValue("")) }
+    var editingSaved by remember { mutableStateOf(false) }
     var showTargetError by remember { mutableStateOf(false) }
     val amountFocus = remember { FocusRequester() }
     val ownNameFocus = remember { FocusRequester() }
+    val scope = LocalAppScope.current
 
     val fighters = GroupManager.fighters.toList()
     val groups = fighters.map { it.group.value }.distinctBy { it.uuid.value }
@@ -376,6 +379,8 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
                     ) {}
 
                     val condScroll = rememberScrollState()
+                    val saved = SavedConditions.all.orEmpty()
+                    if (saved.isEmpty() && editingSaved) editingSaved = false
                     val targetConditions = activeTargets.flatMap { fighter ->
                         val index = fighters.indexOfFirst { it === fighter }
                         val isTurnOver = index >= 0 && index < GroupManager.currentIndex
@@ -390,6 +395,34 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
                             Modifier.fillMaxWidth().verticalScroll(condScroll).padding(end = 10.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            if (saved.isNotEmpty()) {
+                                Row(
+                                    Modifier.fillMaxWidth(),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text("Gespeichert", fontWeight = FontWeight.Bold, color = Color.Black, modifier = Modifier.weight(1f))
+                                    smallButton(if (editingSaved) "Fertig" else "Bearbeiten") {
+                                        editingSaved = !editingSaved
+                                    }
+                                }
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    saved.forEach { item ->
+                                        val base = if (item.turns != null) "${item.name} ${item.turns}" else item.name
+                                        val label = if (editingSaved) "$base ✕" else base
+                                        smallButton(label) {
+                                            if (editingSaved) {
+                                                scope.launch { SavedConditions.remove(item) }
+                                            } else {
+                                                submitCondition(item.name, defaultTurns = item.turns)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
                             if (targetConditions.isNotEmpty()) {
                                 Text("Bei den Zielen", fontWeight = FontWeight.Bold, color = Color.Black)
                                 FlowRow(
@@ -441,6 +474,15 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
                             onClick = { submitCondition(ownName.text) },
                             colors = ButtonDefaults.buttonColors(contentColor = Color.White)
                         ) { Text("Hinzufügen") }
+                        smallButton("Speichern") {
+                            val clean = ownName.text.trim()
+                            if (clean.isEmpty()) {
+                                ownNameFocus.requestFocus()
+                            } else {
+                                val duration = turns.text.toIntOrNull()?.takeIf { it > 0 }
+                                scope.launch { SavedConditions.add(SavedCondition(clean, duration)) }
+                            }
+                        }
                     }
                 }
             }

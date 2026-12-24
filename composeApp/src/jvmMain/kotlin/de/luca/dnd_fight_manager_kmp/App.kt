@@ -104,6 +104,7 @@ fun App(title: MutableState<String>) {
 
         }
         LaunchedEffect(Overlay.isActive) { menuFocusRequester.requestFocus() }
+        LaunchedEffect(Unit) { SavedConditions.load() }
         LaunchedEffect(Unit) { FightInbox().run() }
 
         Overlay.activeOverlay.value?.let { overlayContent ->

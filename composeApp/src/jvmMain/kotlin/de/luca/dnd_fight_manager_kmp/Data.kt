@@ -69,7 +69,7 @@ import java.net.URLEncoder
 object Data {
     private val userHome = System.getProperty("user.home")
     private val folder = Paths.get(userHome).resolve("DnD-Fight-Manager-KMP")
-    private val globalSettingsFolder = folder.resolve("global_settings")
+    internal val globalSettingsFolder = folder.resolve("global_settings")
     private const val templateFileName = "templates.txt"
 
     const val SEPARATOR = ";;"

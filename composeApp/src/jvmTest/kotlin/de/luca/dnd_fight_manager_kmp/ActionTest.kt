@@ -5,6 +5,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.key.Key
 import de.luca.dnd_exchange.CombatStats
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.runBlocking
+import java.nio.file.Files
 import kotlin.test.*
 
 class ActionTest {
@@ -19,6 +21,8 @@ class ActionTest {
         Overlay.closeOverlay()
         FightLog.clear()
         Notices.clear()
+        Files.deleteIfExists(SavedConditions.file)
+        runBlocking { SavedConditions.load() }
     }
 
     private fun fighter(name: String, hp: Int? = 20, maxHp: Int? = hp, group: Group = GroupManager.freeGroup.value, skip: Boolean = true) =
@@ -206,5 +210,53 @@ class ActionTest {
         FightLog.undo()
         assertEquals(listOf(condA), a.conditions.value)
         assertEquals(listOf(condB), b.conditions.value)
+    }
+
+    @Test
+    fun savedConditionCanBeSavedAndAppliedWithDefaultOrOverrideDuration() {
+        val a = fighter("A")
+        UiDriver.run(content = { App(mutableStateOf("x")) }) {
+            click("+ Zustand")
+            clickLast("Dauer in eigenen Zügen (leer = unbegrenzt)")
+            type("10")
+            clickLast("Eigener Zustand")
+            type("Gesegnet")
+            clickLast("Speichern")
+            waitForText("Gesegnet 10")
+            assertTrue(Overlay.isActive)
+
+            // Clear duration field by reopening, then apply saved condition with its default 10 turns
+            Overlay.closeOverlay()
+            frames()
+            click("+ Zustand")
+            clickLast("Gesegnet 10")
+            waitFor("overlay closed") { !Overlay.isActive }
+            assertEquals(10, a.conditions.value.single().remaining(false))
+
+            // Override duration with 2 in the duration field
+            click("+ Zustand")
+            clickLast("Dauer in eigenen Zügen (leer = unbegrenzt)")
+            type("2")
+            clickLast("Gesegnet 10")
+            waitFor("overlay closed") { !Overlay.isActive }
+            assertEquals(2, a.conditions.value.single().remaining(false))
+        }
+    }
+
+    @Test
+    fun twelveSavedConditionsKeepFieldsAndButtonsVisible() {
+        runBlocking {
+            repeat(12) { i -> SavedConditions.add(SavedCondition("Zustand ${i + 1}", (i % 4) + 1)) }
+        }
+        fighter("Mira", hp = 20)
+        UiDriver.run(content = { App(mutableStateOf("x")) }) {
+            click("+ Zustand")
+            waitForText("Zustand 1 1")
+            screenshot("action-12-saved-conditions")
+            for (label in listOf("Dauer in eigenen Zügen (leer = unbegrenzt)", "Eigener Zustand", "Hinzufügen", "Speichern")) {
+                val b = boundsOf(label, index = if (label == "Speichern") 1 else 0)
+                assertTrue(b.bottom <= 563f && b.top >= 0f, "$label out of bounds: $b")
+            }
+        }
     }
 }
