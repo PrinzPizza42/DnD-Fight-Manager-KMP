@@ -39,7 +39,10 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.luca.dnd_exchange.CombatStats
@@ -98,6 +101,45 @@ fun applyAmount(mode: ActionMode, source: Fighter?, amount: Int, targets: List<P
     }
 }
 
+fun applyCondition(name: String, turns: Int?, source: Fighter?, targets: List<Fighter>) {
+    val cleanName = name.trim()
+    if (cleanName.isEmpty()) return
+    val sizeBefore = FightLog.entries.size
+    FightLog.asOneAction {
+        targets.forEach { fighter ->
+            val index = GroupManager.fighters.indexOfFirst { it === fighter }
+            if (index < 0) return@forEach
+            val isTurnOver = index < GroupManager.currentIndex
+            val condition = conditionFor(cleanName, turns, isTurnOver)
+            FightLog.addCondition(fighter, condition, turns, source)
+        }
+    }
+    if (FightLog.entries.size > sizeBefore) {
+        val events = FightLog.undoableEvents
+        if (events.size >= 2) {
+            Notices.show(events.describeAction(), action = FightLog.undoable?.action)
+        }
+    }
+}
+
+fun removeConditionFromAll(name: String, targets: List<Fighter>) {
+    val sizeBefore = FightLog.entries.size
+    FightLog.asOneAction {
+        targets.forEach { fighter ->
+            if (GroupManager.fighters.none { it === fighter }) return@forEach
+            fighter.conditions.value.filter { it.name == name }.forEach { condition ->
+                FightLog.removeCondition(fighter, condition)
+            }
+        }
+    }
+    if (FightLog.entries.size > sizeBefore) {
+        val events = FightLog.undoableEvents
+        if (events.size >= 2) {
+            Notices.show(events.describeAction(), action = FightLog.undoable?.action)
+        }
+    }
+}
+
 @OptIn(ExperimentalUuidApi::class, ExperimentalLayoutApi::class)
 fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, targets: List<Fighter> = emptyList()) = Overlay.showOverlay({
     var activeMode by remember { mutableStateOf(mode) }
@@ -108,8 +150,11 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
         }
     }
     var amount by remember { mutableStateOf("") }
+    var turns by remember { mutableStateOf(TextFieldValue("")) }
+    var ownName by remember { mutableStateOf(TextFieldValue("")) }
     var showTargetError by remember { mutableStateOf(false) }
     val amountFocus = remember { FocusRequester() }
+    val ownNameFocus = remember { FocusRequester() }
 
     val fighters = GroupManager.fighters.toList()
     val groups = fighters.map { it.group.value }.distinctBy { it.uuid.value }
@@ -148,6 +193,21 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
         Overlay.closeOverlay()
     }
 
+    fun submitCondition(name: String, defaultTurns: Int? = null) {
+        if (activeTargets.isEmpty()) {
+            showTargetError = true
+            return
+        }
+        val clean = name.trim()
+        if (clean.isEmpty()) {
+            ownNameFocus.requestFocus()
+            return
+        }
+        val duration = turns.text.toIntOrNull()?.takeIf { it > 0 } ?: defaultTurns
+        applyCondition(clean, duration, currentSource, activeTargets)
+        Overlay.closeOverlay()
+    }
+
     combatOverlay("Aktion", width = 740.dp) {
         LaunchedEffect(activeMode) {
             if (activeMode != ActionMode.CONDITION) {
@@ -161,7 +221,7 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            listOf(ActionMode.DAMAGE, ActionMode.HEAL).forEach { m ->
+            ActionMode.entries.forEach { m ->
                 if (activeMode == m) {
                     Button(
                         onClick = { activeMode = m },
@@ -288,22 +348,99 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
                 Modifier.width(320.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    amountField(
-                        value = amount,
-                        onValueChange = { amount = it },
-                        focusRequester = amountFocus,
-                        onEnter = ::submitAmount,
-                        onEscape = Overlay::closeOverlay
-                    )
-                    Button(
-                        onClick = ::submitAmount,
-                        colors = ButtonDefaults.buttonColors(contentColor = Color.White)
+                if (activeMode != ActionMode.CONDITION) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Text(if (activeMode == ActionMode.DAMAGE) "Schaden zufügen" else "TP heilen")
+                        amountField(
+                            value = amount,
+                            onValueChange = { amount = it },
+                            focusRequester = amountFocus,
+                            onEnter = ::submitAmount,
+                            onEscape = Overlay::closeOverlay
+                        )
+                        Button(
+                            onClick = ::submitAmount,
+                            colors = ButtonDefaults.buttonColors(contentColor = Color.White)
+                        ) {
+                            Text(if (activeMode == ActionMode.DAMAGE) "Schaden zufügen" else "TP heilen")
+                        }
+                    }
+                } else {
+                    optionalNumberField(
+                        turns,
+                        { turns = it },
+                        "Dauer in eigenen Zügen (leer = unbegrenzt)",
+                        Modifier.fillMaxWidth()
+                    ) {}
+
+                    val condScroll = rememberScrollState()
+                    val targetConditions = activeTargets.flatMap { fighter ->
+                        val index = fighters.indexOfFirst { it === fighter }
+                        val isTurnOver = index >= 0 && index < GroupManager.currentIndex
+                        fighter.conditions.value.filter { c ->
+                            val rem = c.remaining(isTurnOver)
+                            rem == null || rem >= 0
+                        }.map { it.name }
+                    }.distinct()
+
+                    Box(Modifier.weight(1f, fill = false).fillMaxWidth()) {
+                        Column(
+                            Modifier.fillMaxWidth().verticalScroll(condScroll).padding(end = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (targetConditions.isNotEmpty()) {
+                                Text("Bei den Zielen", fontWeight = FontWeight.Bold, color = Color.Black)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    targetConditions.forEach { name ->
+                                        smallButton("$name ✕") {
+                                            removeConditionFromAll(name, activeTargets)
+                                            Overlay.closeOverlay()
+                                        }
+                                    }
+                                }
+                            }
+
+                            Text("Alle Zustände", fontWeight = FontWeight.Bold, color = Color.Black)
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                                verticalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                CONDITIONS.forEach { name ->
+                                    smallButton(name) { submitCondition(name) }
+                                }
+                            }
+                        }
+                        VerticalScrollbar(
+                            modifier = Modifier.align(Alignment.CenterEnd).fillMaxHeight(),
+                            adapter = rememberScrollbarAdapter(scrollState = condScroll),
+                            style = ScrollbarStyle(
+                                minimalHeight = 16.dp,
+                                thickness = 8.dp,
+                                shape = RoundedCornerShape(4.dp),
+                                hoverDurationMillis = 300,
+                                unhoverColor = Color.Gray,
+                                hoverColor = Color.DarkGray
+                            )
+                        )
+                    }
+
+                    textField(
+                        ownName,
+                        { if (it.text.length <= 40) ownName = it },
+                        "Eigener Zustand",
+                        Modifier.fillMaxWidth().focusRequester(ownNameFocus),
+                        { submitCondition(ownName.text) }
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = { submitCondition(ownName.text) },
+                            colors = ButtonDefaults.buttonColors(contentColor = Color.White)
+                        ) { Text("Hinzufügen") }
                     }
                 }
             }

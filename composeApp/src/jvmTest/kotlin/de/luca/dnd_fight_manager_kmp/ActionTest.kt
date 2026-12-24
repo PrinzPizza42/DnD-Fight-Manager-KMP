@@ -140,4 +140,71 @@ class ActionTest {
             assertTrue(bounds.bottom <= 563f && bounds.right <= 784f, "Apply button out of bounds: $bounds")
         }
     }
+
+    @Test
+    fun applyConditionCalculatesRemainingPerFighterAndUndoesTogether() {
+        val a = fighter("A")
+        val b = fighter("B")
+        val c = fighter("C")
+        GroupManager.nextTurn() // B has the turn
+
+        applyCondition("Blind", 2, b, listOf(a, b, c))
+        val remaining = listOf(a, b, c).mapIndexed { index, f ->
+            f.conditions.value.single().remaining(index < GroupManager.currentIndex)
+        }
+        assertEquals(listOf(2, 2, 2), remaining)
+        assertEquals(listOf("B → 3 Kämpfer: Blind (2 Züge)"), Notices.all.map { it.text })
+
+        FightLog.undo()
+        assertTrue(listOf(a, b, c).all { it.conditions.value.isEmpty() })
+    }
+
+    @Test
+    fun plusConditionOpensWithFighterPreselectedAndSingleClickApplies() {
+        val a = fighter("A")
+        val b = fighter("B")
+        UiDriver.run(content = { App(mutableStateOf("x")) }) {
+            click("+ Zustand", index = 0)
+            clickLast("Blind")
+            waitFor("overlay closed") { !Overlay.isActive }
+            assertEquals(listOf("Blind"), a.conditions.value.map { it.name })
+            assertTrue(b.conditions.value.isEmpty())
+        }
+    }
+
+    @Test
+    fun ownConditionAppliedToTwoTargetsByTypingAndEnter() {
+        val a = fighter("A")
+        val b = fighter("B")
+        UiDriver.run(content = { App(mutableStateOf("x")) }) {
+            click("+ Zustand", index = 0)
+            clickLast("B")
+            clickLast("Eigener Zustand")
+            type("Verflucht")
+            press(Key.Enter)
+            waitFor("overlay closed") { !Overlay.isActive }
+            assertEquals(listOf("Verflucht"), a.conditions.value.map { it.name })
+            assertEquals(listOf("Verflucht"), b.conditions.value.map { it.name })
+        }
+    }
+
+    @Test
+    fun removeConditionFromAllRemovesMatchingAndUndoesWithOriginalDurations() {
+        val a = fighter("A")
+        val b = fighter("B")
+        val c = fighter("C")
+        val condA = conditionFor("Blind", 2, isTurnOver = false)
+        val condB = conditionFor("Blind", 5, isTurnOver = false)
+        FightLog.addCondition(a, condA, 2)
+        FightLog.addCondition(b, condB, 5)
+
+        removeConditionFromAll("Blind", listOf(a, b, c))
+        assertTrue(a.conditions.value.isEmpty())
+        assertTrue(b.conditions.value.isEmpty())
+        assertEquals(listOf("2 Kämpfer: nicht mehr Blind"), Notices.all.map { it.text })
+
+        FightLog.undo()
+        assertEquals(listOf(condA), a.conditions.value)
+        assertEquals(listOf(condB), b.conditions.value)
+    }
 }

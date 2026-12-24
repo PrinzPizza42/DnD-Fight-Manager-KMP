@@ -96,7 +96,7 @@ internal fun hpChange(old: CombatStats, new: CombatStats): Int {
     return (newHp + new.tempHp) - (oldHp + old.tempHp)
 }
 
-private val CONDITIONS = listOf(
+internal val CONDITIONS = listOf(
     "Betäubt", "Bewusstlos", "Bezaubert", "Blind", "Erschöpft", "Festgesetzt", "Gelähmt", "Gepackt", "Kampfunfähig",
     "Konzentration", "Liegend", "Taub", "Unsichtbar", "Verängstigt", "Vergiftet", "Versteinert"
 )
@@ -196,7 +196,7 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
                     FightLog.removeCondition(fighter, condition)
                 }
             }
-            smallButton("+ Zustand") { showConditionOverlay(fighter) }
+            smallButton("+ Zustand") { showActionOverlay(FightLog.currentFighter, ActionMode.CONDITION, listOf(fighter)) }
         }
     }
 }
@@ -351,37 +351,7 @@ private fun showStatsOverlay(fighter: Fighter) = Overlay.showOverlay({
     }
 })
 
-@OptIn(ExperimentalLayoutApi::class)
-private fun showConditionOverlay(fighter: Fighter) = Overlay.showOverlay({
-    var turns by remember { mutableStateOf(TextFieldValue("")) }
-    var ownName by remember { mutableStateOf(TextFieldValue("")) }
-    var chosen by remember(GroupManager.currentIndex, GroupManager.currentRound, FightLog.currentFighter) { mutableStateOf<Source?>(null) }
-    val source = (chosen ?: Source(FightLog.currentFighter)).fighter
-
-    fun add(name: String) {
-        val cleanName = name.trim()
-        if(cleanName.isEmpty()) return
-        val isTurnOver = GroupManager.fighters.indexOfFirst { it === fighter } < GroupManager.currentIndex
-        val duration = turns.text.toIntOrNull()?.takeIf { it > 0 }
-        val condition = conditionFor(cleanName, duration, isTurnOver)
-        FightLog.addCondition(fighter, condition, duration, source)
-        closeOverlay()
-    }
-
-    combatOverlay("Zustand für ${fighter.name.value}") {
-        optionalNumberField(turns, { turns = it }, "Dauer in eigenen Zügen (leer = unbegrenzt)", Modifier.fillMaxWidth()) {}
-        sourceButton(source) { chosen = Source(it) }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            CONDITIONS.forEach { name -> smallButton(name) { add(name) } }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            textField(ownName, { ownName = it }, "Eigener Zustand", Modifier.weight(1f), { add(ownName.text) })
-            Button(onClick = { add(ownName.text) }, enabled = ownName.text.isNotBlank(), content = { Text("Hinzufügen") })
-        }
-    }
-})
-
 @Composable
-private fun optionalNumberField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, label: String, modifier: Modifier, onEnter: () -> Unit) {
+internal fun optionalNumberField(value: TextFieldValue, onChange: (TextFieldValue) -> Unit, label: String, modifier: Modifier, onEnter: () -> Unit) {
     textField(value, { if(it.text.length <= 4 && it.text.all(Char::isDigit)) onChange(it) }, label, modifier, onEnter, focusAllOnSelect = true)
 }

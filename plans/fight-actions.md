@@ -231,7 +231,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh ActionTest CombatTest`
   - Commit: "Damage and heal several fighters at once"
 
-- [ ] 5. Conditions for several fighters
+- [x] 5. Conditions for several fighters
   - Change: `ActionOverlay.kt`: mode `CONDITION` with the right side from the sketch, still without "Gespeichert" and "Speichern".
     `fun applyCondition(name: String, turns: Int?, source: Fighter?, targets: List<Fighter>)`: trims, ignores an empty name, uses `FightLog.addCondition` in `asOneAction`. Calculate `isTurnOver` for **each** target, as `showConditionOverlay` does now, or the duration is wrong for those who had their turn.
   - The conditions are between the field for the duration and the one for the own name, in a column with `weight(1f, fill = false)` that scrolls, with a visible scrollbar. Both fields stay visible.
