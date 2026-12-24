@@ -67,7 +67,7 @@ During a fight, a window of the Dungeon Master Manager opens from here. There th
   - Check: `./check.sh ExchangeTest` in both repos
   - Commit: "Add requests for more fighters to the exchange"
 
-- [ ] 2. Keep the turn when sorting
+- [x] 2. Keep the turn when sorting
   - Change: `GroupManager.kt`: `fun sortByInitiative()`. Remember the current fighter if `currentRound > 1 || currentIndex > 0`, sort as before, set `currentIndex` to its new place (compare with `===`), otherwise 0. Use it for the button and the shortcut in `App.kt`.
   - Test: `InitiativeTest`: A 20, B 10, B has the turn, C 15 is added, sorted: A, C, B and B has the turn. Round 1, first position, A 5, B 10: B has the turn after sorting. Empty list: nothing happens.
   - Check: `./check.sh InitiativeTest`

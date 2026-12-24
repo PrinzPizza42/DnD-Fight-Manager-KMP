@@ -112,4 +112,10 @@ object GroupManager {
         toGroup.addToGroup(fighter)
         fighter.group.value = toGroup
     }
+
+    fun sortByInitiative() {
+        val current = if (currentRound > 1 || currentIndex > 0) fighters.getOrNull(currentIndex) else null
+        fighters.sortByDescending { it.initiative.value }
+        currentIndex = if (current != null) fighters.indexOfFirst { it === current }.coerceAtLeast(0) else 0
+    }
 }

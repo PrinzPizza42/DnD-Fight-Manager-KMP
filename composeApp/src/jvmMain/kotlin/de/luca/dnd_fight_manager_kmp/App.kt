@@ -187,11 +187,11 @@ fun topBar() {
                 }
             }
             Button(
-                onClick = { GroupManager.fighters.sortByDescending { it.initiative.value } },
+                onClick = { GroupManager.sortByInitiative() },
                 content = { Text("Sortieren") },
                 modifier = Modifier.padding(5.dp)
             )
-            LaunchedEffect(KeyBinds.orderFightersList.value) { if(KeyBinds.orderFightersList.value) GroupManager.fighters.sortByDescending { it.initiative.value } }
+            LaunchedEffect(KeyBinds.orderFightersList.value) { if(KeyBinds.orderFightersList.value) GroupManager.sortByInitiative() }
         }
 
         // Data management
