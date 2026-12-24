@@ -132,7 +132,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh ActionTest CombatTest`
   - Commit: "Flash hit points when they change"
 
-- [ ] 2. Several entries as one step for undo
+- [x] 2. Several entries as one step for undo
   - Change: `FightLog.kt`
     ```kotlin
     class LogEntry(/* as before */, /** Entries of one click have the same number and are undone together. */ val action: Int = 0)

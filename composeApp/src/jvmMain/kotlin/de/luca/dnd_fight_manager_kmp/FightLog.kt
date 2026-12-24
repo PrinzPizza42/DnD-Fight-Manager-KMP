@@ -14,7 +14,9 @@ class LogEntry(
     val target: Fighter?,
     val source: Fighter?,
     val isPlayer: Boolean,
-    val undo: (() -> Unit)?
+    val undo: (() -> Unit)?,
+    /** Entries of one click have the same number and are undone together. */
+    val action: Int = 0
 ) {
     val event: FightEvent
         get() = saved.copy(
@@ -28,9 +30,26 @@ object FightLog {
     val entries: List<LogEntry> = _entries
 
     private var roundOffset by mutableStateOf(0)
+    private var nextAction = 1
+    private var currentAction: Int? = null
     val round: Int get() = GroupManager.currentRound + roundOffset
     val currentFighter: Fighter? get() = GroupManager.fighters.getOrNull(GroupManager.currentIndex)
     val hasStarted: Boolean get() = round > 1 || GroupManager.currentIndex > 0 || _entries.isNotEmpty()
+
+    private fun actionNumber(): Int = currentAction ?: nextAction++
+
+    fun asOneAction(block: () -> Unit) {
+        if (currentAction != null) {
+            block()
+            return
+        }
+        currentAction = nextAction++
+        try {
+            block()
+        } finally {
+            currentAction = null
+        }
+    }
 
     private fun isPresent(fighter: Fighter) = GroupManager.fighters.any { it === fighter }
 
@@ -57,7 +76,8 @@ object FightLog {
                             maxHp = if (kind == FightEventKind.HP_SET) old.maxHp else current.maxHp
                         )
                     }
-                }
+                },
+                action = actionNumber()
             )
         )
     }
@@ -76,7 +96,8 @@ object FightLog {
                     if (isPresent(fighter)) {
                         fighter.conditions.value = fighter.conditions.value.filterNot { it.name == condition.name } + listOfNotNull(replaced)
                     }
-                }
+                },
+                action = actionNumber()
             )
         )
     }
@@ -93,7 +114,8 @@ object FightLog {
                     if (isPresent(fighter) && fighter.conditions.value.none { it.name == condition.name }) {
                         fighter.conditions.value += condition
                     }
-                }
+                },
+                action = actionNumber()
             )
         )
     }
@@ -107,7 +129,8 @@ object FightLog {
                 target = null,
                 source = null,
                 isPlayer = false,
-                undo = {}
+                undo = {},
+                action = actionNumber()
             )
         )
     }
@@ -147,11 +170,20 @@ object FightLog {
 
     val undoable: LogEntry? get() = _entries.lastOrNull { it.undo != null }
 
-    fun undo() {
-        val index = _entries.indexOfLast { it.undo != null }
-        if (index < 0) return
-        val entry = _entries.removeAt(index)
-        entry.undo?.invoke()
+    val undoableEvents: List<FightEvent>
+        get() {
+            val last = undoable ?: return emptyList()
+            return _entries.filter { it.undo != null && it.action == last.action }.map { it.event }
+        }
+
+    fun undo(): List<FightEvent> {
+        val last = undoable ?: return emptyList()
+        val indices = _entries.indices.filter { _entries[it].undo != null && _entries[it].action == last.action }
+        val events = indices.map { _entries[it].event }
+        for (i in indices.asReversed()) {
+            _entries.removeAt(i).undo?.invoke()
+        }
+        return events
     }
 
     fun clear() {

@@ -56,6 +56,41 @@ internal fun FightEvent.describe(): String {
     }
 }
 
+internal fun List<FightEvent>.describeAction(): String {
+    if (isEmpty()) return ""
+    if (size == 1) return single().describe()
+    val kind = first().kind
+    if (all { it.kind == kind }) {
+        if (kind == FightEventKind.LEFT) return "$size Kämpfer verlassen den Kampf"
+        val what = when (kind) {
+            FightEventKind.DAMAGE -> "${amountRange()} Schaden"
+            FightEventKind.HEALING -> "${amountRange()} geheilt"
+            FightEventKind.CONDITION_ADDED -> if (all { it.text == first().text }) {
+                val duration = when (first().amount) {
+                    null -> ""
+                    1 -> " (1 Zug)"
+                    else -> " (${first().amount} Züge)"
+                }
+                "${first().text.orEmpty()}$duration"
+            } else null
+            FightEventKind.CONDITION_REMOVED -> if (all { it.text == first().text }) "nicht mehr ${first().text.orEmpty()}" else null
+            else -> null
+        }
+        if (what != null) {
+            val source = firstNotNullOfOrNull { it.source }
+            val who = if (source != null) "$source → $size Kämpfer" else "$size Kämpfer"
+            return "$who: $what"
+        }
+    }
+    return "$size Änderungen"
+}
+
+private fun List<FightEvent>.amountRange(): String {
+    val min = minOf { it.amount ?: 0 }
+    val max = maxOf { it.amount ?: 0 }
+    return if (min == max) "$min" else "$min–$max"
+}
+
 fun showFightLogOverlay() = Overlay.showOverlay({
     var note by remember { mutableStateOf(TextFieldValue("")) }
     val noteFocus = remember { FocusRequester() }
@@ -97,8 +132,8 @@ fun showFightLogOverlay() = Overlay.showOverlay({
             }
         }
 
-        val undoable = FightLog.undoable
-        if (undoable != null) {
+        val undoableEvents = FightLog.undoableEvents
+        if (undoableEvents.isNotEmpty()) {
             OutlinedButton(
                 onClick = { FightLog.undo() },
                 modifier = Modifier.fillMaxWidth(),
@@ -108,7 +143,7 @@ fun showFightLogOverlay() = Overlay.showOverlay({
                 )
             ) {
                 Text(
-                    "Rückgängig: ${undoable.event.describe()}",
+                    "Rückgängig: ${undoableEvents.describeAction()}",
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )

@@ -355,4 +355,58 @@ class FightLogTest {
         FightLog.changeStats(boss, FightEventKind.DAMAGE, 12, boss.stats.value.damage(12), source = null)
         assertEquals("Boss: 12 Schaden, TP 28/40", FightLog.entries.single().event.describe())
     }
+
+    @Test
+    fun asOneActionGroupsEntriesForDescriptionAndUndo() {
+        val mira = fighter("Mira", hp = 23, entityType = "PC")
+        val g1 = fighter("Goblin 1", hp = 15)
+        val g2 = fighter("Goblin 2", hp = 15)
+        val ork = fighter("Ork", hp = 20)
+
+        FightLog.changeStats(ork, FightEventKind.DAMAGE, 2, ork.stats.value.damage(2), source = mira)
+
+        FightLog.asOneAction {
+            FightLog.changeStats(g1, FightEventKind.DAMAGE, 12, g1.stats.value.damage(12), source = mira)
+            FightLog.changeStats(g2, FightEventKind.DAMAGE, 6, g2.stats.value.damage(6), source = mira)
+            FightLog.changeStats(ork, FightEventKind.DAMAGE, 12, ork.stats.value.damage(12), source = mira)
+        }
+
+        assertEquals(4, FightLog.entries.size)
+        assertEquals("Mira → 3 Kämpfer: 6–12 Schaden", FightLog.undoableEvents.describeAction())
+
+        val undone = FightLog.undo()
+        assertEquals(3, undone.size)
+        assertEquals(listOf(15, 15, 18), listOf(g1.stats.value.hp, g2.stats.value.hp, ork.stats.value.hp))
+        assertEquals(1, FightLog.entries.size)
+
+        val secondUndo = FightLog.undo()
+        assertEquals(1, secondUndo.size)
+        assertEquals(20, ork.stats.value.hp)
+        assertTrue(FightLog.undo().isEmpty())
+    }
+
+    @Test
+    fun sameFighterHitTwiceInOneActionRestoresInitialHp() {
+        val goblin = fighter("Goblin", hp = 7)
+        FightLog.asOneAction {
+            FightLog.changeStats(goblin, FightEventKind.DAMAGE, 3, goblin.stats.value.damage(3))
+            FightLog.changeStats(goblin, FightEventKind.DAMAGE, 3, goblin.stats.value.damage(3))
+        }
+        assertEquals(1, goblin.stats.value.hp)
+        FightLog.undo()
+        assertEquals(7, goblin.stats.value.hp)
+    }
+
+    @Test
+    fun exceptionInAsOneActionDoesNotLeakActionNumber() {
+        val ork = fighter("Ork", hp = 20)
+        assertFailsWith<IllegalStateException> {
+            FightLog.asOneAction {
+                FightLog.changeStats(ork, FightEventKind.DAMAGE, 3, ork.stats.value.damage(3))
+                error("boom")
+            }
+        }
+        FightLog.changeStats(ork, FightEventKind.DAMAGE, 4, ork.stats.value.damage(4))
+        assertNotEquals(FightLog.entries[0].action, FightLog.entries[1].action)
+    }
 }
