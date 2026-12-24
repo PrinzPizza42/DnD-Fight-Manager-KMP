@@ -93,6 +93,8 @@ If an "Aktion" with several targets also makes somebody fall, it is one message:
 - No message for every single hit in the list: the flash shows it.
 - No reminder for checks of "Konzentration". The user decided against it.
 - No redo. No message for a new round.
+- No moving of fighters in the turn order by hand. The user does not need it.
+- More features are in `plans/reinforcements.md` and then `plans/fight-tools.md`.
 - No sending of saved conditions to the Dungeon Master Manager.
 
 ## Decisions
@@ -327,17 +329,18 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh`
   - Commit: "Offer the last fight after a crash"
 
-## Ideas (not agreed, do not build)
-
-- Continue a saved fight: "Laden" keeps order, turn and round. Today it starts in round 1 and lists the fighters by group. Uses the lines from step 8.
-- Events for a round, not tied to a fighter: "Runde 5: Die Decke stürzt ein". A message appears when the round begins.
-- Move a fighter up or down in the turn order without changing the initiative, for waiting or ties.
-- Counters on a fighter, such as "Legendäre Aktionen 3/3", refilled at the start of its turn if chosen.
-- Calculate in the number fields: "8+5+3".
-- "Temporäre TP" as another mode of "Aktion".
-- Death saving throws: three marks each for success and failure on a character at 0 HP, clicked by hand.
-- "Infos" follows the turn: the window of the Dungeon Master Manager shows whoever has the turn. Can be switched on.
-- Add a whole saved team in the window for reinforcements (`plans/reinforcements.md`).
+- [ ] 9. Continue a saved fight
+  - "Laden" of a fight that was saved in the middle asks: "<name>" / "Gespeichert in Runde 4, Goblin 2 ist am Zug", with "Fortsetzen", "Von vorn" and "Abbrechen (Esc)". Nothing is replaced before the answer.
+    - "Fortsetzen": order, round, turn, remaining times and round of the log as when saving.
+    - "Von vorn": round 1 as today, but in the saved order. HP and conditions stay as saved, as today.
+    - Files without these lines, or saved in round 1 at the first fighter, load without a question.
+  - Change: `Data.save` passes the lines `Turn:` and `Order:` from step 8 to `fightAsText`, but only if `currentRound > 1`, `currentIndex > 0` or the order differs from the one in the file. Otherwise the file looks exactly as before. Older versions skip both lines.
+  - Change: move reading and applying these lines from `Recovery.restore` to `Data.kt`, so both use the same code, with a parameter for "Von vorn". `campaignPath` is restored in both cases.
+  - The question goes into `Overlay.kt`, built with `showQuestionOverlay`. Read the file before showing it.
+  - Test: `RecoveryTest`: the first case of step 8 with `Data.save` instead of `text()`, once continued, once from the start (round 1, order C, A, B, first one has the turn). `FightLogTest.saveWithoutEntriesLooksAsBeforeAndClearsExistingLogOnLoad` and `InitiativeTest.savesWithRulesAndBonusStillLoad` pass unchanged. Adapt the comparison from step 8 to the new lines.
+  - Test: `UiDriver`: save in round 3, Alt+L, click the file, `clickLast("Fortsetzen")`.
+  - Check: `./check.sh`
+  - Commit: "Continue saved fights where they stopped"
 
 ## Risks
 
@@ -355,4 +358,5 @@ Each step compiles, is tested and gets its own commit.
   3. "+ Zustand" for one, then for three. Save a condition and use it again after restarting the app.
   4. Next turn until a condition ends. Remove a condition from three at once.
   5. Delete a fighter and a whole group, take both back.
-  6. End the app in the middle of a fight, start it again, "Wiederherstellen": order, turn and conditions are right.
+  6. Save in round 3, load it, "Fortsetzen".
+  7. End the app in the middle of a fight, start it again, "Wiederherstellen": order, turn and conditions are right.
