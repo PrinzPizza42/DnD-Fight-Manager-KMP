@@ -145,7 +145,10 @@ data class Fighter(
                     var initiativeState by remember { mutableStateOf(TextFieldValue(initiative.value.toString())) }
                     textFieldInt(initiativeState, { newInit -> initiativeState = newInit; initiative.value = newInit.text.toInt() }, modifier = Modifier.width(60.dp), focusAllOnSelect = true)
                     IconButton(
-                        onClick = { group.value.deleteFighter(this@Fighter) },
+                        onClick = {
+                            FightLog.left(this@Fighter)
+                            group.value.deleteFighter(this@Fighter)
+                        },
                         content = { Icon(
                             imageVector = Icons.Default.Delete,
                             contentDescription = "Entfernen"

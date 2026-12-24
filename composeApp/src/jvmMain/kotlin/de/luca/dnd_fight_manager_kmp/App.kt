@@ -165,11 +165,21 @@ fun topBar() {
             .background(Color.DarkGray, RoundedCornerShape(10.dp))
         ) {
             Button(
-                onClick = { GroupManager.freeGroup.value.addFighter(Fighter(mutableStateOf("Fighter-${GroupManager.fighters.size}"))) },
+                onClick = {
+                    val fighter = Fighter(mutableStateOf("Fighter-${GroupManager.fighters.size}"))
+                    GroupManager.freeGroup.value.addFighter(fighter)
+                    FightLog.joined(fighter)
+                },
                 content = { Text("+ Kämpfer") },
                 modifier = Modifier.padding(5.dp)
             )
-            LaunchedEffect(KeyBinds.addFighter.value) { if(KeyBinds.addFighter.value) GroupManager.freeGroup.value.addFighter(Fighter(mutableStateOf("Fighter-${GroupManager.fighters.size}"))) }
+            LaunchedEffect(KeyBinds.addFighter.value) {
+                if(KeyBinds.addFighter.value) {
+                    val fighter = Fighter(mutableStateOf("Fighter-${GroupManager.fighters.size}"))
+                    GroupManager.freeGroup.value.addFighter(fighter)
+                    FightLog.joined(fighter)
+                }
+            }
             Button(
                 onClick = { GroupManager.fighters.sortByDescending { it.initiative.value } },
                 content = { Text("Sortieren") },
@@ -291,7 +301,9 @@ fun extraMenusPopup() {
     LaunchedEffect(KeyBinds.copyCurrentFighter.value) {
         if(KeyBinds.copyCurrentFighter.value && GroupManager.fighters.isNotEmpty()) {
             val currentFighter = GroupManager.fighters[currentIndex]
-            currentFighter.group.value.addFighter(currentFighter.copy())
+            val copy = currentFighter.copy()
+            currentFighter.group.value.addFighter(copy)
+            FightLog.joined(copy)
         }
     }
     if(showNotepadPopup.value) notepadPopUp(showNotepadPopup)
@@ -303,6 +315,7 @@ fun extraMenusPopup() {
     LaunchedEffect(KeyBinds.deleteCurrentFighter.value) {
         if(KeyBinds.deleteCurrentFighter.value) {
             val fighter = GroupManager.fighters[currentIndex]
+            FightLog.left(fighter)
             fighter.group.value.deleteFighter(fighter)
         }
     }
@@ -505,7 +518,11 @@ fun ColumnScope.copyFighterContent() {
                 ) {
                     Text(fighter.name.value)
                     IconButton(
-                        onClick = { fighter.group.value.addFighter(fighter.copy()) },
+                        onClick = {
+                            val copy = fighter.copy()
+                            fighter.group.value.addFighter(copy)
+                            FightLog.joined(copy)
+                        },
                         content = {
                             Icon(
                                 imageVector = Icons.Default.ContentCopy,
@@ -675,7 +692,11 @@ private fun ColumnScope.templatesPopupContent(
                         Text(fighter.name.value)
                         Box(Modifier.weight(1f))
                         IconButton(
-                            onClick = { GroupManager.freeGroup.value.addFighter(fighter.copy()) },
+                            onClick = {
+                                val copy = fighter.copy()
+                                GroupManager.freeGroup.value.addFighter(copy)
+                                FightLog.joined(copy)
+                            },
                             content = { Icon(
                                 imageVector = Icons.Default.Add,
                                 contentDescription = "Nutzen"

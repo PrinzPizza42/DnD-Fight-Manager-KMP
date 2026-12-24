@@ -221,7 +221,10 @@ object Overlay {
                                         IconButton(
                                             onClick = {
                                                 if(!group.fighters.value.isEmpty()) showDeletePopup.value = true
-                                                else GroupManager.deleteGroupWithAllFighters(group)
+                                                else {
+                                                    group.fighters.value.forEach(FightLog::left)
+                                                    GroupManager.deleteGroupWithAllFighters(group)
+                                                }
                                             },
                                             content = {
                                                 Icon(
@@ -312,6 +315,7 @@ object Overlay {
                 Row {
                     Button(
                         onClick = {
+                            group.fighters.value.forEach(FightLog::left)
                             GroupManager.deleteGroupWithAllFighters(group)
                             showDeletePopup.value = false
                         },

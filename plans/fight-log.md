@@ -149,7 +149,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh FightLogTest InitiativeTest`
   - Commit: "Save what happened with the fight"
 
-- [ ] 4. Fighters that join or leave
+- [x] 4. Fighters that join or leave
   - Change: `FightLog.kt`: `val hasStarted: Boolean`, `fun joined(fighter: Fighter)`, `fun left(fighter: Fighter)`, both without undo and with the rules from "Behavior". Call `joined` after adding and `left` **before** deleting.
   - Call `joined` in `App.kt`: "+ Kämpfer" and its shortcut, `copyCurrentFighter`, the copy popup, the templates popup. Copies are a new object: keep it in a variable.
   - Call `left`: the trash button in `Fighter.kt`, `deleteCurrentFighter` in `App.kt`, and for every member before both calls of `deleteGroupWithAllFighters` in `Overlay.kt`. Not in `GroupManager` and `Group`.

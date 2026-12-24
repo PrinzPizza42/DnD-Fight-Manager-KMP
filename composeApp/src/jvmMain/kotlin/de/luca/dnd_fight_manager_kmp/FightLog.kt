@@ -30,6 +30,7 @@ object FightLog {
     private var roundOffset by mutableStateOf(0)
     val round: Int get() = GroupManager.currentRound + roundOffset
     val currentFighter: Fighter? get() = GroupManager.fighters.getOrNull(GroupManager.currentIndex)
+    val hasStarted: Boolean get() = round > 1 || GroupManager.currentIndex > 0 || _entries.isNotEmpty()
 
     private fun isPresent(fighter: Fighter) = GroupManager.fighters.any { it === fighter }
 
@@ -102,6 +103,39 @@ object FightLog {
                 source = null,
                 isPlayer = false,
                 undo = {}
+            )
+        )
+    }
+
+    fun joined(fighter: Fighter) {
+        if (!hasStarted) return
+        _entries.add(
+            LogEntry(
+                saved = FightEvent(round, FightEventKind.JOINED, fighter.name.value),
+                target = fighter,
+                source = null,
+                isPlayer = fighter.isPlayer,
+                undo = null
+            )
+        )
+    }
+
+    fun left(fighter: Fighter) {
+        if (!hasStarted) return
+        val joinedIndex = _entries.indexOfFirst { it.target === fighter && it.event.kind == FightEventKind.JOINED }
+        // Removing someone who just joined without any other entry leaves no trace
+        if (joinedIndex >= 0 && _entries.withIndex().none { (i, it) -> i != joinedIndex && (it.target === fighter || it.source === fighter) }) {
+            _entries.removeAt(joinedIndex)
+            return
+        }
+        if (fighter.stats.value.hp == 0) return
+        _entries.add(
+            LogEntry(
+                saved = FightEvent(round, FightEventKind.LEFT, fighter.name.value),
+                target = fighter,
+                source = null,
+                isPlayer = fighter.isPlayer,
+                undo = null
             )
         )
     }

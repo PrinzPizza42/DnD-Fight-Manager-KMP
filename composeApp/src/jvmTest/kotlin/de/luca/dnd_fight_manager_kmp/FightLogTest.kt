@@ -248,4 +248,56 @@ class FightLogTest {
         assertEquals(4, FightLog.round)
         assertEquals("ok", GroupManager.notepad)
     }
+
+    @Test
+    fun joinedOnlyRecordsAfterStartAndUpdatesNameOnRename() {
+        val early = fighter("Früh")
+        assertFalse(FightLog.hasStarted)
+        FightLog.joined(early)
+        FightLog.left(early)
+        assertTrue(FightLog.entries.isEmpty())
+
+        GroupManager.currentRound = 2
+        assertTrue(FightLog.hasStarted)
+        val late = fighter("Fighter-1")
+        FightLog.joined(late)
+        late.name.value = "Verstärkung"
+
+        assertEquals(listOf(FightEvent(2, FightEventKind.JOINED, "Verstärkung")), FightLog.entries.map { it.event })
+        assertNull(FightLog.undoable)
+    }
+
+    @Test
+    fun leftRulesForJustJoinedDamagedAndDefeatedFighters() {
+        GroupManager.currentRound = 2
+        val fleeting = fighter("Versehen", hp = 15)
+        FightLog.joined(fleeting)
+        FightLog.left(fleeting)
+        assertTrue(FightLog.entries.isEmpty())
+
+        val runner = fighter("Ork", hp = 20)
+        FightLog.joined(runner)
+        FightLog.changeStats(runner, FightEventKind.DAMAGE, 5, runner.stats.value.damage(5))
+        FightLog.left(runner)
+        assertEquals(
+            listOf(FightEventKind.JOINED, FightEventKind.DAMAGE, FightEventKind.LEFT),
+            FightLog.entries.map { it.event.kind }
+        )
+
+        val fallen = fighter("Goblin", hp = 0, maxHp = 10)
+        FightLog.left(fallen)
+        assertEquals(3, FightLog.entries.size)
+    }
+
+    @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
+    @Test
+    fun transferFighterInRoundTwoRecordsNothing() {
+        val targetGroup = Group(mutableStateOf("Goblins"))
+        GroupManager.add(targetGroup)
+        val goblin = fighter("Goblin")
+        GroupManager.currentRound = 2
+
+        GroupManager.transferFighter(GroupManager.freeGroup.value, targetGroup, goblin)
+        assertTrue(FightLog.entries.isEmpty())
+    }
 }
