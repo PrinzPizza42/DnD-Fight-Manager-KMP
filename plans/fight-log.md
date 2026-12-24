@@ -165,6 +165,7 @@ Each step compiles, is tested and gets its own commit.
     - `DAMAGE` "Liufre → Boss: 12 Schaden, TP 28/40", at 0 "..., gefallen". `HEALING` "Mira: 5 geheilt, TP 17/20". `HP_SET` "Boss: TP 10/40"
     - `CONDITION_ADDED` "Liufre → Boss: Vergiftet (3 Züge)", "(1 Zug)", without a limit no brackets. `CONDITION_REMOVED` "Boss: nicht mehr Vergiftet"
     - `JOINED` "Ork kommt dazu", `LEFT` "Ork verlässt den Kampf", `NOTE` "Notiz: ..."
+  - Change: `FightLog.changeStats`: undo of `HP_SET` also sets `maxHp` back, otherwise 20/20 changed to 10/10 becomes 20/10. Undo of damage and healing leaves `maxHp` alone. The AC stays in both cases. Test it in `FightLogTest`.
   - The text on the button for undo is "Rückgängig: " and `describe()`, one line, with an ellipsis.
   - Focus: `combatOverlay` focuses itself in a `LaunchedEffect`, which runs after those of its content. So request the focus for the field after `withFrameNanos {}`, with `Modifier.focusRequester` passed to `textField`. Check that the "r" of Alt+R does not end up in the field.
   - Shortcuts: Alt+R and Alt+Z as in the recipe in `AGENTS.md`: `KeyBinds.kt`, `App.kt`, `Overlay.showHotkeysOverlay` ("Verlauf und Rundennotiz", "Letzte Änderung rückgängig machen"), `README.md`. Menu item in `extraMenusPopup` below "Hotkeys".
