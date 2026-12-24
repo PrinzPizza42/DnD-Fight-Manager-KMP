@@ -259,4 +259,27 @@ class ActionTest {
             }
         }
     }
+
+    @Test
+    fun deletingLastAndEmptyWithShortcutDoesNotCrashAndUndoRestores() {
+        fighter("A")
+        fighter("B")
+        GroupManager.nextTurn() // B has the turn
+        UiDriver.run(content = { App(mutableStateOf("x")) }) {
+            press(Key.Delete, alt = true)
+            waitForText("B entfernt")
+            assertEquals(listOf("A"), GroupManager.fighters.map { it.name.value })
+
+            clickLast("Rückgängig")
+            waitFor("B restored") { GroupManager.fighters.map { it.name.value } == listOf("A", "B") }
+
+            press(Key.Delete, alt = true)
+            press(Key.Delete, alt = true)
+            waitFor("empty") { GroupManager.fighters.isEmpty() }
+            press(Key.Delete, alt = true) // must not crash on empty list
+
+            press(Key.F, alt = true)
+            waitFor("new fighter") { GroupManager.fighters.size == 1 }
+        }
+    }
 }

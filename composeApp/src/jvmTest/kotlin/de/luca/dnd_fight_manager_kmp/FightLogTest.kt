@@ -255,7 +255,7 @@ class FightLogTest {
         val early = fighter("Früh")
         assertFalse(FightLog.hasStarted)
         FightLog.joined(early)
-        FightLog.left(early)
+        FightLog.delete(early)
         assertTrue(FightLog.entries.isEmpty())
 
         GroupManager.currentRound = 2
@@ -265,7 +265,8 @@ class FightLogTest {
         late.name.value = "Verstärkung"
 
         assertEquals(listOf(FightEvent(2, FightEventKind.JOINED, "Verstärkung")), FightLog.entries.map { it.event })
-        assertNull(FightLog.undoable)
+        // Only the hidden delete of 'early' is undoable, not the JOINED entry
+        assertNotEquals(FightEventKind.JOINED, FightLog.undoable?.event?.kind)
     }
 
     @Test
@@ -273,20 +274,20 @@ class FightLogTest {
         GroupManager.currentRound = 2
         val fleeting = fighter("Versehen", hp = 15)
         FightLog.joined(fleeting)
-        FightLog.left(fleeting)
+        FightLog.delete(fleeting)
         assertTrue(FightLog.entries.isEmpty())
 
         val runner = fighter("Ork", hp = 20)
         FightLog.joined(runner)
         FightLog.changeStats(runner, FightEventKind.DAMAGE, 5, runner.stats.value.damage(5))
-        FightLog.left(runner)
+        FightLog.delete(runner)
         assertEquals(
             listOf(FightEventKind.JOINED, FightEventKind.DAMAGE, FightEventKind.LEFT),
             FightLog.entries.map { it.event.kind }
         )
 
         val fallen = fighter("Goblin", hp = 0, maxHp = 10)
-        FightLog.left(fallen)
+        FightLog.delete(fallen)
         assertEquals(3, FightLog.entries.size)
     }
 
@@ -409,5 +410,112 @@ class FightLogTest {
         }
         FightLog.changeStats(ork, FightEventKind.DAMAGE, 4, ork.stats.value.damage(4))
         assertNotEquals(FightLog.entries[0].action, FightLog.entries[1].action)
+    }
+
+    @Test
+    fun deleteAndUndoPreservesOrderAndTurnRules() {
+        val a = fighter("A")
+        val b = fighter("B")
+        val c = fighter("C")
+        GroupManager.nextTurn() // B has the turn
+
+        FightLog.delete(a)
+        FightLog.undo()
+        assertEquals(listOf("A", "B", "C"), GroupManager.fighters.map { it.name.value })
+        assertSame(b, FightLog.currentFighter)
+
+        FightLog.delete(b)
+        assertSame(c, FightLog.currentFighter)
+        FightLog.undo()
+        assertSame(b, FightLog.currentFighter)
+
+        FightLog.delete(b)
+        GroupManager.nextTurn() // A has the turn in round 2
+        assertSame(a, FightLog.currentFighter)
+        FightLog.undo()
+        assertEquals(listOf("A", "B", "C"), GroupManager.fighters.map { it.name.value })
+        assertSame(a, FightLog.currentFighter)
+    }
+
+    @Test
+    fun deletingLastFighterAdvancesRoundAndUndoRestoresBoth() {
+        val a = fighter("A")
+        val b = fighter("B")
+        GroupManager.nextTurn() // B in round 1
+        assertEquals(1, GroupManager.currentRound)
+        assertSame(b, FightLog.currentFighter)
+
+        FightLog.delete(b)
+        assertSame(a, FightLog.currentFighter)
+        assertEquals(2, GroupManager.currentRound)
+
+        FightLog.undo()
+        assertSame(b, FightLog.currentFighter)
+        assertEquals(1, GroupManager.currentRound)
+    }
+
+    @Test
+    fun damageThenDeleteThenUndoTwiceRestoresFullHp() {
+        val ork = fighter("Ork", hp = 20)
+        FightLog.changeStats(ork, FightEventKind.DAMAGE, 5, ork.stats.value.damage(5))
+        FightLog.delete(ork)
+        assertTrue(GroupManager.fighters.isEmpty())
+
+        FightLog.undo()
+        assertEquals(15, ork.stats.value.hp)
+        FightLog.undo()
+        assertEquals(20, ork.stats.value.hp)
+    }
+
+    @Test
+    fun deleteBeforeStartIsHiddenButUndoable() {
+        val a = fighter("A")
+        FightLog.delete(a)
+        assertTrue(FightLog.entries.isEmpty())
+        assertFalse(FightLog.hasStarted)
+
+        FightLog.undo()
+        assertEquals(listOf("A"), GroupManager.fighters.map { it.name.value })
+    }
+
+    @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
+    @Test
+    fun deletingGroupOfThreeRestoresGroupOrderAndTurnInOneUndo() {
+        val goblins = Group(mutableStateOf("Goblins"))
+        GroupManager.add(goblins)
+        val a = fighter("A")
+        val g1 = Fighter(mutableStateOf("G1")).also(goblins::addFighter)
+        val g2 = Fighter(mutableStateOf("G2")).also(goblins::addFighter)
+        val g3 = Fighter(mutableStateOf("G3")).also(goblins::addFighter)
+        val b = fighter("B")
+        GroupManager.nextTurn() // G1 has the turn
+
+        FightLog.asOneAction { goblins.fighters.value.forEach(FightLog::delete) }
+        GroupManager.deleteGroupWithAllFighters(goblins)
+        assertEquals(listOf("A", "B"), GroupManager.fighters.map { it.name.value })
+        assertTrue(GroupManager.groups.isEmpty())
+
+        FightLog.undo()
+        assertEquals(listOf("A", "G1", "G2", "G3", "B"), GroupManager.fighters.map { it.name.value })
+        assertEquals(listOf("Goblins"), GroupManager.groups.map { it.name.value })
+        assertSame(g1, FightLog.currentFighter)
+        assertNotNull(a); assertNotNull(g2); assertNotNull(g3); assertNotNull(b)
+    }
+
+    @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
+    @Test
+    fun transferFighterKeepsOrderTurnAndFreeGroup() {
+        val goblins = Group(mutableStateOf("Goblins"))
+        GroupManager.add(goblins)
+        val freeBefore = GroupManager.freeGroup.value
+        val a = Fighter(mutableStateOf("A")).also(GroupManager.freeGroup.value::addFighter)
+        fighter("B")
+        fighter("C")
+
+        GroupManager.transferFighter(GroupManager.freeGroup.value, goblins, a)
+        assertEquals(listOf("A", "B", "C"), GroupManager.fighters.map { it.name.value })
+        assertSame(a, FightLog.currentFighter)
+        assertSame(freeBefore, GroupManager.freeGroup.value)
+        assertSame(goblins, a.group.value)
     }
 }

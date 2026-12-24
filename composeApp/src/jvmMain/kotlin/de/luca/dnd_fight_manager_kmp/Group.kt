@@ -15,17 +15,23 @@ data class Group @OptIn(ExperimentalUuidApi::class) constructor(
     val uuid: MutableState<Uuid> = mutableStateOf(Uuid.random())
 ) {
     private fun fightersRemove(fighter: Fighter) {
-        fighters = mutableStateOf(fighters.value.remove(fighter))
+        val index = fighters.value.indexOfFirst { it === fighter }
+        if (index >= 0) fighters.value = fighters.value.removeAt(index)
     }
 
     private fun fightersAdd(fighter: Fighter) {
-        fighters = mutableStateOf(fighters.value.add(fighter))
+        fighters.value = fighters.value.add(fighter)
     }
+
+    internal fun removeFromGroup(fighter: Fighter) = fightersRemove(fighter)
+
+    internal fun addToGroup(fighter: Fighter) = fightersAdd(fighter)
 
     fun transferFighterToFreeGroup(fighter: Fighter) {
         fightersRemove(fighter)
-        GroupManager.fighters.remove(fighter)
-        GroupManager.freeGroup.value.addFighter(fighter)
+        val free = GroupManager.freeGroup.value
+        free.addToGroup(fighter)
+        fighter.group.value = free
 
         println("Transferred ${fighter.name.value} from ${name.value} to free group")
     }
@@ -33,8 +39,11 @@ data class Group @OptIn(ExperimentalUuidApi::class) constructor(
     fun deleteFighter(fighter: Fighter) {
         fightersRemove(fighter)
         // Whoever has the turn keeps it
-        if (GroupManager.fighters.indexOf(fighter) in 0 until GroupManager.currentIndex) GroupManager.currentIndex--
-        GroupManager.fighters.remove(fighter)
+        val index = GroupManager.fighters.indexOfFirst { it === fighter }
+        if (index >= 0) {
+            if (index < GroupManager.currentIndex) GroupManager.currentIndex--
+            GroupManager.fighters.removeAt(index)
+        }
 
         println("Deleted ${fighter.name.value} from ${name.value}")
     }
@@ -42,9 +51,18 @@ data class Group @OptIn(ExperimentalUuidApi::class) constructor(
     fun addFighter(fighter: Fighter) {
         fightersAdd(fighter)
         GroupManager.fighters.add(fighter)
-        fighter.group = mutableStateOf(this@Group)
+        fighter.group.value = this@Group
 
         println("Added ${fighter.name.value} to ${name.value}")
+    }
+
+    fun restoreFighter(fighter: Fighter, indexInGroup: Int, indexInFight: Int) {
+        fighters.value = fighters.value.add(indexInGroup.coerceIn(0, fighters.value.size), fighter)
+        val wasNotEmpty = GroupManager.fighters.isNotEmpty()
+        val pos = indexInFight.coerceIn(0, GroupManager.fighters.size)
+        GroupManager.fighters.add(pos, fighter)
+        fighter.group.value = this@Group
+        if (wasNotEmpty && pos <= GroupManager.currentIndex) GroupManager.currentIndex++
     }
 
     fun transferAllFightersToFreeGroup() {

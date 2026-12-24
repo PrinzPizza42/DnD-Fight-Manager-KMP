@@ -272,7 +272,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh`
   - Commit: "Save conditions that are used often"
 
-- [ ] 7. Undo for deleted fighters
+- [x] 7. Undo for deleted fighters
   - Three bugs are fixed on the way. The first two were reproduced:
     1. The last one in the list has the turn and is deleted: nobody has the turn, and Alt+Backspace or Alt+C then crashes the app (`IndexOutOfBoundsException` in `extraMenusPopup`).
     2. Choosing another group moves the fighter to the end of the list, and the turn may go to somebody else.

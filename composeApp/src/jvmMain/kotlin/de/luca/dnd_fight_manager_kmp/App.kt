@@ -301,11 +301,12 @@ fun extraMenusPopup() {
 
     if(showCopyFighterPopup.value) copyFighterPopUp(showCopyFighterPopup)
     LaunchedEffect(KeyBinds.copyCurrentFighter.value) {
-        if(KeyBinds.copyCurrentFighter.value && GroupManager.fighters.isNotEmpty()) {
-            val currentFighter = GroupManager.fighters[currentIndex]
-            val copy = currentFighter.copy()
-            currentFighter.group.value.addFighter(copy)
-            FightLog.joined(copy)
+        if(KeyBinds.copyCurrentFighter.value) {
+            GroupManager.fighters.getOrNull(currentIndex)?.let { currentFighter ->
+                val copy = currentFighter.copy()
+                currentFighter.group.value.addFighter(copy)
+                FightLog.joined(copy)
+            }
         }
     }
     if(showNotepadPopup.value) notepadPopUp(showNotepadPopup)
@@ -323,9 +324,10 @@ fun extraMenusPopup() {
     LaunchedEffect(KeyBinds.templates.value) { if(KeyBinds.templates.value) showTemplatesPopup.value = true }
     LaunchedEffect(KeyBinds.deleteCurrentFighter.value) {
         if(KeyBinds.deleteCurrentFighter.value) {
-            val fighter = GroupManager.fighters[currentIndex]
-            FightLog.left(fighter)
-            fighter.group.value.deleteFighter(fighter)
+            GroupManager.fighters.getOrNull(currentIndex)?.let { fighter ->
+                FightLog.delete(fighter)
+                Notices.show("${fighter.name.value} entfernt", action = FightLog.undoable?.action)
+            }
         }
     }
 

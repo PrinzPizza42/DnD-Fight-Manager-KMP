@@ -29,6 +29,10 @@ object GroupManager {
         groups = groups.addAll(elements)
     }
 
+    fun restoreGroup(group: Group, index: Int) {
+        groups = groups.add(index.coerceIn(0, groups.size), group)
+    }
+
     var currentIndex by mutableStateOf(0)
     var currentRound by mutableStateOf(1)
     var notepad by mutableStateOf("")
@@ -104,7 +108,8 @@ object GroupManager {
     }
 
     fun transferFighter(fromGroup: Group, toGroup: Group, fighter: Fighter) {
-        fromGroup.deleteFighter(fighter)
-        toGroup.addFighter(fighter)
+        fromGroup.removeFromGroup(fighter)
+        toGroup.addToGroup(fighter)
+        fighter.group.value = toGroup
     }
 }

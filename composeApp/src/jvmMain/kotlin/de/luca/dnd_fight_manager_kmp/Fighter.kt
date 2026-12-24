@@ -56,7 +56,7 @@ data class Fighter(
     var name: MutableState<String> = mutableStateOf("Name"),
     var extraInfo: MutableState<String> = mutableStateOf("Info"),
     var initiative: MutableState<Int> = mutableStateOf(1),
-    var group: MutableState<Group> = GroupManager.freeGroup,
+    var group: MutableState<Group> = mutableStateOf(GroupManager.freeGroup.value),
     /** Set if the fighter comes from the Dungeon Master Manager. */
     val entity: EntityRef? = null,
     val stats: MutableState<CombatStats> = mutableStateOf(CombatStats()),
@@ -151,8 +151,8 @@ data class Fighter(
                     textFieldInt(initiativeState, { newInit -> initiativeState = newInit; initiative.value = newInit.text.toInt() }, modifier = Modifier.width(60.dp), focusAllOnSelect = true)
                     IconButton(
                         onClick = {
-                            FightLog.left(this@Fighter)
-                            group.value.deleteFighter(this@Fighter)
+                            FightLog.delete(this@Fighter)
+                            Notices.show("${name.value} entfernt", action = FightLog.undoable?.action)
                         },
                         content = { Icon(
                             imageVector = Icons.Default.Delete,

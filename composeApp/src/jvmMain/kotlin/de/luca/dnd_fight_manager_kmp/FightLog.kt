@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import de.luca.dnd_exchange.CombatStats
 import de.luca.dnd_exchange.FightEvent
 import de.luca.dnd_exchange.FightEventKind
+import kotlin.uuid.ExperimentalUuidApi
 
 /** [target] and [source] are null after loading, then the names in [event] count. */
 class LogEntry(
@@ -16,7 +17,8 @@ class LogEntry(
     val isPlayer: Boolean,
     val undo: (() -> Unit)?,
     /** Entries of one click have the same number and are undone together. */
-    val action: Int = 0
+    val action: Int = 0,
+    val isHidden: Boolean = false
 ) {
     val event: FightEvent
         get() = saved.copy(
@@ -27,14 +29,14 @@ class LogEntry(
 
 object FightLog {
     private val _entries = mutableStateListOf<LogEntry>()
-    val entries: List<LogEntry> = _entries
+    val entries: List<LogEntry> get() = _entries.filterNot { it.isHidden }
 
     private var roundOffset by mutableStateOf(0)
     private var nextAction = 1
     private var currentAction: Int? = null
     val round: Int get() = GroupManager.currentRound + roundOffset
     val currentFighter: Fighter? get() = GroupManager.fighters.getOrNull(GroupManager.currentIndex)
-    val hasStarted: Boolean get() = round > 1 || GroupManager.currentIndex > 0 || _entries.isNotEmpty()
+    val hasStarted: Boolean get() = round > 1 || GroupManager.currentIndex > 0 || entries.isNotEmpty()
 
     private fun actionNumber(): Int = currentAction ?: nextAction++
 
@@ -148,22 +150,60 @@ object FightLog {
         )
     }
 
-    fun left(fighter: Fighter) {
-        if (!hasStarted) return
-        val joinedIndex = _entries.indexOfFirst { it.target === fighter && it.event.kind == FightEventKind.JOINED }
+    @OptIn(ExperimentalUuidApi::class)
+    fun delete(fighter: Fighter) {
+        val group = fighter.group.value
+        val indexInGroup = group.fighters.value.indexOfFirst { it === fighter }
+        val indexInFight = GroupManager.fighters.indexOfFirst { it === fighter }
+        val groupIndex = GroupManager.groups.indexOfFirst { it.uuid.value == group.uuid.value }
+        val oldIndex = GroupManager.currentIndex
+        val oldRound = GroupManager.currentRound
+        val hadTurn = indexInFight >= 0 && indexInFight == oldIndex
+
+        val wasStarted = hasStarted
+        val wasAtZero = fighter.stats.value.hp == 0
+        val joinedIndex = if (wasStarted) {
+            _entries.indexOfFirst { !it.isHidden && it.target === fighter && it.event.kind == FightEventKind.JOINED }
+        } else -1
         // Removing someone who just joined without any other entry leaves no trace
-        if (joinedIndex >= 0 && _entries.withIndex().none { (i, it) -> i != joinedIndex && (it.target === fighter || it.source === fighter) }) {
-            _entries.removeAt(joinedIndex)
-            return
+        val isJustJoined = joinedIndex >= 0 && _entries.withIndex().none { (i, it) ->
+            i != joinedIndex && !it.isHidden && (it.target === fighter || it.source === fighter)
         }
-        if (fighter.stats.value.hp == 0) return
+        val removedJoined = if (isJustJoined) _entries.removeAt(joinedIndex) else null
+        val isHidden = !wasStarted || wasAtZero || isJustJoined
+
+        group.deleteFighter(fighter)
+        if (GroupManager.fighters.isNotEmpty() && GroupManager.currentIndex >= GroupManager.fighters.size) {
+            GroupManager.currentIndex = 0
+            GroupManager.currentRound++
+        }
+        val indexAfter = GroupManager.currentIndex
+        val roundAfter = GroupManager.currentRound
+
         _entries.add(
             LogEntry(
                 saved = FightEvent(round, FightEventKind.LEFT, fighter.name.value),
                 target = fighter,
                 source = null,
                 isPlayer = fighter.isPlayer,
-                undo = null
+                undo = {
+                    val giveTurnBack = hadTurn && GroupManager.currentIndex == indexAfter && GroupManager.currentRound == roundAfter
+                    if (group.uuid.value != GroupManager.freeGroup.value.uuid.value &&
+                        GroupManager.groups.none { it.uuid.value == group.uuid.value }
+                    ) {
+                        GroupManager.restoreGroup(group, if (groupIndex >= 0) groupIndex else GroupManager.groups.size)
+                    }
+                    group.restoreFighter(fighter, indexInGroup.coerceAtLeast(0), indexInFight.coerceAtLeast(0))
+                    if (giveTurnBack) {
+                        GroupManager.currentIndex = oldIndex
+                        GroupManager.currentRound = oldRound
+                    }
+                    if (removedJoined != null) {
+                        _entries.add(joinedIndex.coerceIn(0, _entries.size), removedJoined)
+                    }
+                },
+                action = actionNumber(),
+                isHidden = isHidden
             )
         )
     }

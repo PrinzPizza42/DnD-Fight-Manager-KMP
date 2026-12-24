@@ -222,7 +222,6 @@ object Overlay {
                                             onClick = {
                                                 if(!group.fighters.value.isEmpty()) showDeletePopup.value = true
                                                 else {
-                                                    group.fighters.value.forEach(FightLog::left)
                                                     GroupManager.deleteGroupWithAllFighters(group)
                                                 }
                                             },
@@ -315,8 +314,12 @@ object Overlay {
                 Row {
                     Button(
                         onClick = {
-                            group.fighters.value.forEach(FightLog::left)
+                            val count = group.fighters.value.size
+                            FightLog.asOneAction {
+                                group.fighters.value.forEach(FightLog::delete)
+                            }
                             GroupManager.deleteGroupWithAllFighters(group)
+                            Notices.show("${group.name.value} entfernt: $count Kämpfer", action = FightLog.undoable?.action)
                             showDeletePopup.value = false
                         },
                         content = { Text("Ja") },
