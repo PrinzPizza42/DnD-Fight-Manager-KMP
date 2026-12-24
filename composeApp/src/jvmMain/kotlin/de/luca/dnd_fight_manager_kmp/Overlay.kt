@@ -454,6 +454,32 @@ object Overlay {
         }
     }
 
+    fun showContinueFightOverlay(title: String, text: String, onContinue: () -> Unit, onFromStart: () -> Unit) {
+        showQuestionOverlay(title, text, {}) {
+            Button(
+                onClick = {
+                    closeOverlay()
+                    onContinue()
+                },
+                modifier = Modifier.padding(5.dp),
+                content = { Text("Fortsetzen") }
+            )
+            Button(
+                onClick = {
+                    closeOverlay()
+                    onFromStart()
+                },
+                modifier = Modifier.padding(5.dp),
+                content = { Text("Von vorn") }
+            )
+            Button(
+                onClick = { closeOverlay() },
+                modifier = Modifier.padding(5.dp),
+                content = { Text("Abbrechen (Esc)") }
+            )
+        }
+    }
+
     private fun showQuestionOverlay(title: String, text: String, onEscape: () -> Unit, buttons: @Composable () -> Unit) {
         showOverlay({
             Box(

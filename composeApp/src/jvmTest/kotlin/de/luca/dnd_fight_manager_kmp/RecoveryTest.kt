@@ -172,4 +172,56 @@ class RecoveryTest {
         assertTrue(Files.exists(tempDir.resolve("recovery-damaged.txt")))
         assertFalse(Files.exists(file))
     }
+
+    @Test
+    fun savedMidFightCanBeContinuedOrRestartedWithOrder() {
+        setupFight()
+        val expectedEvents = FightLog.entries.map { it.event }
+        assertTrue(Data.save("mid-fight"))
+        val lines = Data.readSavedLines("mid-fight")
+        assertTrue(lines.any { it.startsWith("Turn:") })
+        assertTrue(lines.any { it.startsWith("Order:") })
+
+        // Continued
+        clear()
+        Data.restoreFromLines(lines, fallbackName = "mid-fight", fromStart = false)
+        assertEquals(listOf("C", "A", "B"), GroupManager.fighters.map { it.name.value })
+        assertEquals(2, GroupManager.currentIndex)
+        assertEquals(4, GroupManager.currentRound)
+        assertEquals("/tmp/kampagne", GroupManager.campaignPath)
+        assertEquals(4, FightLog.round)
+        assertEquals(expectedEvents, FightLog.entries.map { it.event })
+        assertEquals(2, GroupManager.fighters[1].conditions.value.single().remaining(isTurnOver = true))
+        assertEquals(1, GroupManager.fighters[2].conditions.value.single().remaining(isTurnOver = false))
+
+        // From start
+        clear()
+        Data.restoreFromLines(lines, fallbackName = "mid-fight", fromStart = true)
+        assertEquals(listOf("C", "A", "B"), GroupManager.fighters.map { it.name.value })
+        assertEquals(0, GroupManager.currentIndex)
+        assertEquals(1, GroupManager.currentRound)
+        assertEquals("/tmp/kampagne", GroupManager.campaignPath)
+        assertEquals(10, GroupManager.fighters[1].stats.value.hp)
+    }
+
+    @Test
+    fun uiLoadMidFightAsksAndContinues() {
+        Fighter(mutableStateOf("Mira"), stats = mutableStateOf(CombatStats(maxHp = 20, hp = 20))).also(GroupManager.freeGroup.value::addFighter)
+        Fighter(mutableStateOf("Goblin 2"), stats = mutableStateOf(CombatStats(maxHp = 7, hp = 7))).also(GroupManager.freeGroup.value::addFighter)
+        GroupManager.currentRound = 3
+        GroupManager.currentIndex = 1
+        assertTrue(Data.save("00-weiter-test"))
+
+        clear()
+        UiDriver.run(content = { App(mutableStateOf("x")) }) {
+            press(Key.L, alt = true)
+            clickLast("00-weiter-test")
+            waitForText("Gespeichert in Runde 3, Goblin 2 ist am Zug")
+            assertTrue(GroupManager.fighters.isEmpty())
+
+            clickLast("Fortsetzen")
+            waitFor("restored") { GroupManager.currentRound == 3 && GroupManager.currentIndex == 1 }
+            assertEquals(listOf("Mira", "Goblin 2"), GroupManager.fighters.map { it.name.value })
+        }
+    }
 }

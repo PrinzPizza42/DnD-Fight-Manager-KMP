@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -233,10 +234,28 @@ object Data {
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(70.dp)
-                                    .onClick {
-                                        val loadedGroups = load(fileName)
-                                        showLoaded(loadedGroups, fileName.removeSuffix(".txt"))
-                                        onClose()
+                                    .clickable {
+                                        val lines = readSavedLines(fileName)
+                                        val turn = readTurn(lines)
+                                        val name = fileName.removeSuffix(".txt")
+                                        if (turn != null && (turn.round > 1 || turn.index > 0)) {
+                                            val order = readOrder(lines)
+                                            val fighterName = fighterNameAtTurn(lines, turn, order)
+                                            val detail = if (fighterName != null) {
+                                                "Gespeichert in Runde ${turn.round}, $fighterName ist am Zug"
+                                            } else {
+                                                "Gespeichert in Runde ${turn.round}"
+                                            }
+                                            Overlay.showContinueFightOverlay(
+                                                title = name,
+                                                text = detail,
+                                                onContinue = { restoreFromLines(lines, fallbackName = name, fromStart = false) },
+                                                onFromStart = { restoreFromLines(lines, fallbackName = name, fromStart = true) }
+                                            )
+                                        } else {
+                                            restoreFromLines(lines, fallbackName = name, fromStart = false)
+                                            onClose()
+                                        }
                                     }
                                     .padding(5.dp)
                                     .shadow(shadow, shape = RoundedCornerShape(10.dp))
@@ -318,6 +337,91 @@ object Data {
         return writer.toString()
     }
 
+    internal data class TurnInfo(val index: Int, val round: Int, val name: String, val campaignPath: String?)
+
+    private fun currentOrderInFile(): List<Int> {
+        val inFileOrder = GroupManager.freeGroup.value.fighters.value + GroupManager.groups.flatMap { it.fighters.value }
+        return GroupManager.fighters.map { fighter -> inFileOrder.indexOfFirst { it === fighter } }
+    }
+
+    internal fun turnAndOrderLines(): List<String> {
+        val order = currentOrderInFile()
+        val encodedName = URLEncoder.encode(GroupManager.currentListName.value, Charsets.UTF_8)
+        val encodedCampaign = GroupManager.campaignPath?.let { URLEncoder.encode(it, Charsets.UTF_8) }.orEmpty()
+        return listOf(
+            "Turn:${GroupManager.currentIndex},${GroupManager.currentRound},$encodedName,$encodedCampaign",
+            "Order:${order.joinToString(",")}"
+        )
+    }
+
+    internal fun readTurn(lines: List<String>): TurnInfo? {
+        val header = lines.takeWhile { it != notepadSTART }
+        val line = header.firstOrNull { it.startsWith("Turn:") } ?: return null
+        val parts = line.removePrefix("Turn:").split(",")
+        val index = parts.getOrNull(0)?.toIntOrNull() ?: return null
+        val round = parts.getOrNull(1)?.toIntOrNull() ?: return null
+        val name = runCatching { URLDecoder.decode(parts.getOrNull(2).orEmpty(), Charsets.UTF_8) }.getOrNull() ?: return null
+        val campaign = runCatching { URLDecoder.decode(parts.getOrNull(3).orEmpty(), Charsets.UTF_8) }.getOrNull()?.ifEmpty { null }
+        return TurnInfo(index, round, name, campaign)
+    }
+
+    internal fun readOrder(lines: List<String>): List<Int>? {
+        val header = lines.takeWhile { it != notepadSTART }
+        val line = header.firstOrNull { it.startsWith("Order:") } ?: return null
+        val raw = line.removePrefix("Order:")
+        if (raw.isEmpty()) return emptyList()
+        return raw.split(",").map { it.toIntOrNull() ?: return null }
+    }
+
+    private fun fighterNameAtTurn(lines: List<String>, turn: TurnInfo, order: List<Int>?): String? {
+        val names = mutableListOf<String>()
+        var inGroup = false
+        for (line in lines) {
+            if (line == notepadSTART) break
+            when (line) {
+                GROUP_START -> inGroup = true
+                GROUP_END -> inGroup = false
+                else -> if (inGroup) {
+                    val parts = line.split(SEPARATOR)
+                    if (parts.size >= 2) names += parts[1]
+                }
+            }
+        }
+        val ordered = if (order != null && order.size == names.size &&
+            order.toSet().size == order.size && order.all { it in names.indices }
+        ) order.map { names[it] } else names
+        return ordered.getOrNull(turn.index)
+    }
+
+    internal fun readSavedLines(fileName: String): List<String> {
+        val finalName = if (fileName.endsWith(".txt")) fileName else "$fileName.txt"
+        val file = folder.resolve(finalName).toFile()
+        return if (file.exists()) file.readLines() else emptyList()
+    }
+
+    internal fun restoreFromLines(lines: List<String>, fallbackName: String? = null, fromStart: Boolean = false) {
+        val turn = readTurn(lines)
+        val order = readOrder(lines)
+        val restoredRound = if (fromStart) 1 else (turn?.round?.coerceAtLeast(1) ?: 1)
+        val groups = parseFight(lines, currentRound = restoredRound)
+        showLoaded(groups, fallbackName ?: turn?.name ?: GroupManager.currentListName.value)
+        if (order != null && order.size == GroupManager.fighters.size &&
+            order.toSet().size == order.size && order.all { it in GroupManager.fighters.indices }
+        ) {
+            val reordered = order.map { GroupManager.fighters[it] }
+            GroupManager.fighters.clear()
+            GroupManager.fighters.addAll(reordered)
+        }
+        GroupManager.campaignPath = turn?.campaignPath
+        if (!fromStart) {
+            GroupManager.currentRound = restoredRound
+            GroupManager.currentIndex = if (GroupManager.fighters.isEmpty()) 0 else (turn?.index ?: 0).coerceIn(0, GroupManager.fighters.lastIndex)
+            GroupManager.fighters.forEachIndexed { index, fighter ->
+                FightLog.rebaseConditions(fighter, isTurnOver = index < GroupManager.currentIndex, round = GroupManager.currentRound)
+            }
+        }
+    }
+
     @OptIn(ExperimentalUuidApi::class)
     internal fun save(fileName: String): Boolean {
         secureFolders()
@@ -326,7 +430,11 @@ object Data {
         val file = folder.resolve(finalName).toFile()
 
         return try {
-            val content = fightAsText()
+            val order = currentOrderInFile()
+            val extra = if (GroupManager.currentRound > 1 || GroupManager.currentIndex > 0 || order != order.indices.toList()) {
+                turnAndOrderLines()
+            } else emptyList()
+            val content = fightAsText(extra)
             file.printWriter().use { out ->
                 out.print(content)
                 if (out.checkError()) throw IOException("Die Datei konnte nicht geschrieben werden")

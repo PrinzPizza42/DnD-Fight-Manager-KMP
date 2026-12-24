@@ -329,7 +329,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh`
   - Commit: "Offer the last fight after a crash"
 
-- [ ] 9. Continue a saved fight
+- [x] 9. Continue a saved fight
   - "Laden" of a fight that was saved in the middle asks: "<name>" / "Gespeichert in Runde 4, Goblin 2 ist am Zug", with "Fortsetzen", "Von vorn" and "Abbrechen (Esc)". Nothing is replaced before the answer.
     - "Fortsetzen": order, round, turn, remaining times and round of the log as when saving.
     - "Von vorn": round 1 as today, but in the saved order. HP and conditions stay as saved, as today.
@@ -351,7 +351,7 @@ Each step compiles, is tested and gets its own commit.
 
 ## Done when
 
-- [ ] `./check.sh` passes
+- [x] `./check.sh` passes
 - [ ] Click through by the user, in the default window size:
   1. Alt+A, tick a group, one of them "halb", number, Enter. "Rückgängig" in the message.
   2. The crosshair of somebody who does not have the turn: the log names the right one.
