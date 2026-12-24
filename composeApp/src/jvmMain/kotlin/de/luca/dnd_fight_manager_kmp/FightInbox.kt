@@ -84,6 +84,7 @@ class FightInbox(private val exchange: ExchangeFolder = ExchangeFolder()) {
 /** Replaces everything in the app with [fight]. */
 fun startFight(fight: Fight) {
     GroupManager.deleteEverything()
+    FightLog.clear()
     GroupManager.addAll(groupsOf(fight))
     GroupManager.currentIndex = 0
     GroupManager.currentRound = 1

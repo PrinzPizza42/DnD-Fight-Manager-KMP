@@ -15,6 +15,7 @@ class EndFightTest {
         GroupManager.currentIndex = 0
         GroupManager.currentRound = 1
         Overlay.closeOverlay()
+        FightLog.clear()
     }
 
     private fun participant(id: String, name: String, type: String, count: Int = 1, stats: CombatStats = CombatStats(maxHp = 20), path: String? = "/p") =

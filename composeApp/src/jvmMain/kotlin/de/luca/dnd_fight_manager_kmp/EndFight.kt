@@ -65,6 +65,7 @@ fun fightResult(name: String, withLog: Boolean, withNotes: Boolean, outcomes: Ma
 
 private fun clearFight() {
     GroupManager.deleteEverything()
+    FightLog.clear()
     GroupManager.notepad = ""
     GroupManager.currentIndex = 0
     GroupManager.currentRound = 1

@@ -416,6 +416,7 @@ fun extraMenusPopup() {
                 onClick = {
                     expanded.value = false
                     GroupManager.deleteEverything()
+                    FightLog.clear()
                 }
             ) {
                 Row {

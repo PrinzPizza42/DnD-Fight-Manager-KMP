@@ -50,6 +50,7 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import de.luca.dnd_exchange.CombatStats
+import de.luca.dnd_exchange.FightEventKind
 import de.luca.dnd_fight_manager_kmp.Overlay.closeOverlay
 import de.luca.dnd_fight_manager_kmp.hotkeys.KeyBinds
 import de.luca.dnd_fight_manager_kmp.hotkeys.KeyBinds.menuFocusRequester
@@ -126,20 +127,20 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
         if(hp != null) {
             var amount by remember { mutableStateOf("") }
             val amountFocus = remember { FocusRequester() }
-            fun use(change: (CombatStats, Int) -> CombatStats) {
+            fun use(kind: FightEventKind, change: (CombatStats, Int) -> CombatStats) {
                 val number = amount.toIntOrNull()
                 if(number == null) {
                     // Shows where the number belongs
                     amountFocus.requestFocus()
                     return
                 }
-                fighter.stats.value = change(fighter.stats.value, number)
+                FightLog.changeStats(fighter, kind, number, change(fighter.stats.value, number), FightLog.currentFighter)
                 amount = ""
                 menuFocusRequester.requestFocus()
             }
-            amountField(amount, { amount = it }, amountFocus, onEnter = { use(CombatStats::damage) })
-            smallButton("Schaden") { use(CombatStats::damage) }
-            smallButton("Heilen") { use(CombatStats::heal) }
+            amountField(amount, { amount = it }, amountFocus, onEnter = { use(FightEventKind.DAMAGE, CombatStats::damage) })
+            smallButton("Schaden") { use(FightEventKind.DAMAGE, CombatStats::damage) }
+            smallButton("Heilen") { use(FightEventKind.HEALING, CombatStats::heal) }
         }
 
         FlowRow(
@@ -151,7 +152,7 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
                 val remaining = condition.remaining(isTurnOver)
                 // Shown as over for one round, so nobody misses it
                 if(remaining == null || remaining >= 0) conditionChip(condition.name, remaining) {
-                    fighter.conditions.value -= condition
+                    FightLog.removeCondition(fighter, condition)
                 }
             }
             smallButton("+ Zustand") { showConditionOverlay(fighter) }
@@ -250,7 +251,7 @@ private fun showStatsOverlay(fighter: Fighter) = Overlay.showOverlay({
 
     fun apply() {
         val max = maxHp.text.toIntOrNull()
-        fighter.stats.value = CombatStats(armorClass.text.toIntOrNull(), max, hp.text.toIntOrNull() ?: max, tempHp.text.toIntOrNull() ?: 0)
+        FightLog.changeStats(fighter, FightEventKind.HP_SET, null, CombatStats(armorClass.text.toIntOrNull(), max, hp.text.toIntOrNull() ?: max, tempHp.text.toIntOrNull() ?: 0))
         fighter.skipWhenDown.value = skipWhenDown
         closeOverlay()
     }
@@ -279,8 +280,9 @@ private fun showConditionOverlay(fighter: Fighter) = Overlay.showOverlay({
         val cleanName = name.trim()
         if(cleanName.isEmpty()) return
         val isTurnOver = GroupManager.fighters.indexOfFirst { it === fighter } < GroupManager.currentIndex
-        val condition = conditionFor(cleanName, turns.text.toIntOrNull()?.takeIf { it > 0 }, isTurnOver)
-        fighter.conditions.value = fighter.conditions.value.filterNot { it.name == cleanName } + condition
+        val duration = turns.text.toIntOrNull()?.takeIf { it > 0 }
+        val condition = conditionFor(cleanName, duration, isTurnOver)
+        FightLog.addCondition(fighter, condition, duration, FightLog.currentFighter)
         closeOverlay()
     }
 

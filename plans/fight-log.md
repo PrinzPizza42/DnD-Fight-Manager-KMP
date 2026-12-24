@@ -97,7 +97,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh ExchangeTest` in both repos
   - Commit: "Add what happened to the result of a fight"
 
-- [ ] 2. Record damage, healing and conditions
+- [x] 2. Record damage, healing and conditions
   - New: `FightLog.kt`
     ```kotlin
     /** [target] and [source] are null after loading, then the names in [event] count. */

@@ -13,6 +13,7 @@ class CombatTest {
         GroupManager.currentIndex = 0
         GroupManager.currentRound = 1
         Overlay.closeOverlay()
+        FightLog.clear()
     }
 
     private fun fighter(name: String, hp: Int? = 10, skip: Boolean = true) =

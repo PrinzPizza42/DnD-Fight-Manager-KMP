@@ -27,6 +27,7 @@ class FightInboxTest {
         GroupManager.fighters.clear() // Data.load leaves some that belong to no known group
         GroupManager.notepad = ""
         Overlay.closeOverlay()
+        FightLog.clear()
     }
 
     @AfterTest

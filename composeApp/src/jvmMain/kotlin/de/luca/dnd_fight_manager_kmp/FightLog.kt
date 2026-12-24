@@ -1,0 +1,128 @@
+package de.luca.dnd_fight_manager_kmp
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import de.luca.dnd_exchange.CombatStats
+import de.luca.dnd_exchange.FightEvent
+import de.luca.dnd_exchange.FightEventKind
+
+/** [target] and [source] are null after loading, then the names in [event] count. */
+class LogEntry(
+    private val saved: FightEvent,
+    val target: Fighter?,
+    val source: Fighter?,
+    val isPlayer: Boolean,
+    val undo: (() -> Unit)?
+) {
+    val event: FightEvent
+        get() = saved.copy(
+            fighter = target?.name?.value ?: saved.fighter,
+            source = source?.name?.value ?: saved.source
+        )
+}
+
+object FightLog {
+    private val _entries = mutableStateListOf<LogEntry>()
+    val entries: List<LogEntry> = _entries
+
+    private var roundOffset by mutableStateOf(0)
+    val round: Int get() = GroupManager.currentRound + roundOffset
+    val currentFighter: Fighter? get() = GroupManager.fighters.getOrNull(GroupManager.currentIndex)
+
+    private fun isPresent(fighter: Fighter) = GroupManager.fighters.any { it === fighter }
+
+    fun changeStats(fighter: Fighter, kind: FightEventKind, amount: Int?, new: CombatStats, source: Fighter? = null) {
+        val old = fighter.stats.value
+        fighter.stats.value = new
+        if (amount == 0 || old.hp == null || new.hp == null) return
+        if (kind == FightEventKind.HP_SET && old.hp == new.hp) return
+
+        // Compare by identity because Fighter is a data class and two creatures can have equal fields
+        val actualSource = source?.takeUnless { it === fighter }
+        _entries.add(
+            LogEntry(
+                saved = FightEvent(round, kind, fighter.name.value, actualSource?.name?.value, amount, new.hp, new.maxHp),
+                target = fighter,
+                source = actualSource,
+                isPlayer = fighter.isPlayer,
+                undo = {
+                    if (isPresent(fighter)) {
+                        fighter.stats.value = fighter.stats.value.copy(hp = old.hp, tempHp = old.tempHp)
+                    }
+                }
+            )
+        )
+    }
+
+    fun addCondition(fighter: Fighter, condition: Condition, turns: Int?, source: Fighter? = null) {
+        val replaced = fighter.conditions.value.firstOrNull { it.name == condition.name }
+        fighter.conditions.value = fighter.conditions.value.filterNot { it.name == condition.name } + condition
+        val actualSource = source?.takeUnless { it === fighter }
+        _entries.add(
+            LogEntry(
+                saved = FightEvent(round, FightEventKind.CONDITION_ADDED, fighter.name.value, actualSource?.name?.value, amount = turns, text = condition.name),
+                target = fighter,
+                source = actualSource,
+                isPlayer = fighter.isPlayer,
+                undo = {
+                    if (isPresent(fighter)) {
+                        fighter.conditions.value = fighter.conditions.value.filterNot { it.name == condition.name } + listOfNotNull(replaced)
+                    }
+                }
+            )
+        )
+    }
+
+    fun removeCondition(fighter: Fighter, condition: Condition) {
+        fighter.conditions.value -= condition
+        _entries.add(
+            LogEntry(
+                saved = FightEvent(round, FightEventKind.CONDITION_REMOVED, fighter.name.value, text = condition.name),
+                target = fighter,
+                source = null,
+                isPlayer = fighter.isPlayer,
+                undo = {
+                    if (isPresent(fighter) && fighter.conditions.value.none { it.name == condition.name }) {
+                        fighter.conditions.value += condition
+                    }
+                }
+            )
+        )
+    }
+
+    fun note(text: String) {
+        val clean = text.trim().take(200)
+        if (clean.isEmpty()) return
+        _entries.add(
+            LogEntry(
+                saved = FightEvent(round, FightEventKind.NOTE, fighter = null, text = clean),
+                target = null,
+                source = null,
+                isPlayer = false,
+                undo = {}
+            )
+        )
+    }
+
+    val undoable: LogEntry? get() = _entries.lastOrNull { it.undo != null }
+
+    fun undo() {
+        val index = _entries.indexOfLast { it.undo != null }
+        if (index < 0) return
+        val entry = _entries.removeAt(index)
+        entry.undo?.invoke()
+    }
+
+    fun clear() {
+        _entries.clear()
+        roundOffset = 0
+    }
+
+    fun restore(savedRound: Int, entries: List<LogEntry>) {
+        _entries.clear()
+        _entries.addAll(entries)
+        roundOffset = (savedRound - 1).coerceAtLeast(0)
+    }
+}

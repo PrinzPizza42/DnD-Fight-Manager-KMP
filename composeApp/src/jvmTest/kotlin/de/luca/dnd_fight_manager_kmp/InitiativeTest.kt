@@ -17,6 +17,7 @@ class InitiativeTest {
         GroupManager.currentRound = 1
         GroupManager.notepad = ""
         Overlay.closeOverlay()
+        FightLog.clear()
     }
 
     @Test

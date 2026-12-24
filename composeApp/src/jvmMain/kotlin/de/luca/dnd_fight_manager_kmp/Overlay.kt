@@ -344,6 +344,7 @@ object Overlay {
                         if (event.type == KeyEventType.KeyDown &&
                             (event.key == Key.Enter || event.key == Key.NumPadEnter)) {
                             GroupManager.deleteEverything()
+                            FightLog.clear()
                             closeOverlay()
                             true
                         } else {
@@ -362,6 +363,7 @@ object Overlay {
                         Button(
                             onClick = {
                                 GroupManager.deleteEverything()
+                                FightLog.clear()
                                 closeOverlay()
                             },
                             modifier = Modifier.padding(5.dp),
