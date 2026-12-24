@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -24,6 +25,8 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
@@ -126,6 +129,8 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
 
         if(hp != null) {
             var amount by remember { mutableStateOf("") }
+            var chosen by remember(GroupManager.currentIndex, GroupManager.currentRound, FightLog.currentFighter) { mutableStateOf<Source?>(null) }
+            val source = (chosen ?: Source(FightLog.currentFighter)).fighter
             val amountFocus = remember { FocusRequester() }
             fun use(kind: FightEventKind, change: (CombatStats, Int) -> CombatStats) {
                 val number = amount.toIntOrNull()
@@ -134,13 +139,15 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
                     amountFocus.requestFocus()
                     return
                 }
-                FightLog.changeStats(fighter, kind, number, change(fighter.stats.value, number), FightLog.currentFighter)
+                FightLog.changeStats(fighter, kind, number, change(fighter.stats.value, number), source)
                 amount = ""
+                chosen = null
                 menuFocusRequester.requestFocus()
             }
             amountField(amount, { amount = it }, amountFocus, onEnter = { use(FightEventKind.DAMAGE, CombatStats::damage) })
             smallButton("Schaden") { use(FightEventKind.DAMAGE, CombatStats::damage) }
             smallButton("Heilen") { use(FightEventKind.HEALING, CombatStats::heal) }
+            if(amount.isNotEmpty()) sourceButton(fighter, source) { chosen = Source(it) }
         }
 
         FlowRow(
@@ -178,17 +185,44 @@ private fun conditionChip(name: String, remaining: Int?, onRemove: () -> Unit) {
     }
 }
 
+private class Source(val fighter: Fighter?)
+
 @Composable
-private fun smallButton(text: String, color: Color = Color.Black, onClick: () -> Unit) {
+private fun sourceButton(target: Fighter, source: Fighter?, onChange: (Fighter?) -> Unit) {
+    var expanded by remember { mutableStateOf(false) }
+    val label = if(source != null) "von ${source.name.value}" else "von niemandem"
+    Box {
+        smallButton(label, Modifier.widthIn(max = 140.dp)) { expanded = true }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            containerColor = Color.White
+        ) {
+            GroupManager.fighters.forEach { other ->
+                DropdownMenuItem(
+                    text = { Text(other.name.value, color = Color.Black) },
+                    onClick = { onChange(other); expanded = false }
+                )
+            }
+            DropdownMenuItem(
+                text = { Text("Niemand", color = Color.Black) },
+                onClick = { onChange(null); expanded = false }
+            )
+        }
+    }
+}
+
+@Composable
+private fun smallButton(text: String, modifier: Modifier = Modifier, color: Color = Color.Black, onClick: () -> Unit) {
     OutlinedButton(
         onClick,
-        Modifier.height(28.dp),
+        modifier.height(28.dp),
         colors = ButtonDefaults.outlinedButtonColors(
             containerColor = Color.White,
             contentColor = color
         ),
         contentPadding = PaddingValues(horizontal = 10.dp)
-    ) { Text(text, maxLines = 1) }
+    ) { Text(text, maxLines = 1, overflow = TextOverflow.Ellipsis) }
 }
 
 @Composable
@@ -275,6 +309,8 @@ private fun showStatsOverlay(fighter: Fighter) = Overlay.showOverlay({
 private fun showConditionOverlay(fighter: Fighter) = Overlay.showOverlay({
     var turns by remember { mutableStateOf(TextFieldValue("")) }
     var ownName by remember { mutableStateOf(TextFieldValue("")) }
+    var chosen by remember(GroupManager.currentIndex, GroupManager.currentRound, FightLog.currentFighter) { mutableStateOf<Source?>(null) }
+    val source = (chosen ?: Source(FightLog.currentFighter)).fighter
 
     fun add(name: String) {
         val cleanName = name.trim()
@@ -282,12 +318,13 @@ private fun showConditionOverlay(fighter: Fighter) = Overlay.showOverlay({
         val isTurnOver = GroupManager.fighters.indexOfFirst { it === fighter } < GroupManager.currentIndex
         val duration = turns.text.toIntOrNull()?.takeIf { it > 0 }
         val condition = conditionFor(cleanName, duration, isTurnOver)
-        FightLog.addCondition(fighter, condition, duration, FightLog.currentFighter)
+        FightLog.addCondition(fighter, condition, duration, source)
         closeOverlay()
     }
 
     combatOverlay("Zustand für ${fighter.name.value}") {
         optionalNumberField(turns, { turns = it }, "Dauer in eigenen Zügen (leer = unbegrenzt)", Modifier.fillMaxWidth()) {}
+        sourceButton(fighter, source) { chosen = Source(it) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             CONDITIONS.forEach { name -> smallButton(name) { add(name) } }
         }

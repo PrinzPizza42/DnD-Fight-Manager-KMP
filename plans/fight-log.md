@@ -173,7 +173,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh FightLogTest`
   - Commit: "Show what happened, with notes and undo"
 
-- [ ] 6. Choose who did it
+- [x] 6. Choose who did it
   - Change: `Combat.kt`: `@Composable private fun sourceButton(target: Fighter, source: Fighter?, onChange: (Fighter?) -> Unit)`: a `smallButton` "von <name>" or "von niemandem", max. 140 dp wide with an ellipsis, with a `DropdownMenu` of all fighters and "Niemand".
   - In `combatLine` it is behind "Heilen", so "Schaden" and "Heilen" do not move when it appears. Only shown while `amount` is not empty.
   - The choice is null-able in two ways, so keep it as `var chosen by remember { mutableStateOf<Source?>(null) }` with `private class Source(val fighter: Fighter?)`. Null means nothing chosen: whoever has the turn. Reset it in `use`, also if the turn changes.

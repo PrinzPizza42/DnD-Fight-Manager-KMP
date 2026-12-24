@@ -348,4 +348,11 @@ class FightLogTest {
         FightLog.undo()
         assertTrue(FightLog.entries.isEmpty())
     }
+
+    @Test
+    fun changeStatsWithoutSourceHasNoArrowInDescription() {
+        val boss = fighter("Boss", hp = 40, maxHp = 40)
+        FightLog.changeStats(boss, FightEventKind.DAMAGE, 12, boss.stats.value.damage(12), source = null)
+        assertEquals("Boss: 12 Schaden, TP 28/40", FightLog.entries.single().event.describe())
+    }
 }
