@@ -57,9 +57,13 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.input.pointer.PointerEventType
 import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.text.input.TextFieldValue
+import de.luca.dnd_exchange.FightEvent
+import de.luca.dnd_exchange.FightEventKind
 import de.luca.dnd_fight_manager_kmp.Overlay.closeOverlay
 import de.luca.dnd_fight_manager_kmp.hotkeys.KeyBinds
 import java.io.PrintWriter
+import java.net.URLDecoder
+import java.net.URLEncoder
 
 object Data {
     private val userHome = System.getProperty("user.home")
@@ -72,6 +76,8 @@ object Data {
     private const val GROUP_END = "}}"
     private const val COLOR_SEPARATOR = ","
     private const val notepadSTART = "Notepad:"
+    private const val LOG_START = "Log:"
+    private const val LOG_ENTRY_PREFIX = "L,"
 
     @OptIn(ExperimentalFoundationApi::class)
     @Composable
@@ -270,7 +276,7 @@ object Data {
     }
 
     @OptIn(ExperimentalUuidApi::class)
-    private fun save(fileName: String) {
+    internal fun save(fileName: String) {
         secureFolders()
 
         val finalName = if (fileName.endsWith(".txt")) fileName else "$fileName.txt"
@@ -284,6 +290,14 @@ object Data {
                 // All other groups
                 GroupManager.groups.forEach { group ->
                     saveGroup(group, out)
+                }
+
+                // Log lines contain no SEPARATOR so older versions ignore them
+                if (FightLog.entries.isNotEmpty()) {
+                    out.println("$LOG_START${FightLog.round}")
+                    FightLog.entries.forEach { entry ->
+                        out.println(entry.toLogLine())
+                    }
                 }
 
                 // Notepad always last
@@ -343,6 +357,8 @@ object Data {
         var currentGroup: Group? = null
         var notepad = ""
         var inNotepad = false
+        var savedRound: Int? = null
+        val loadedEntries = mutableListOf<LogEntry>()
 
         if (file.exists()) {
             file.forEachLine { line ->
@@ -377,6 +393,16 @@ object Data {
                                 notepadSTART -> {
                                     inNotepad = true
                                 }
+                                else -> {
+                                    when {
+                                        parts[0].startsWith(LOG_START) -> {
+                                            savedRound = parts[0].removePrefix(LOG_START).toIntOrNull()
+                                        }
+                                        parts[0].startsWith(LOG_ENTRY_PREFIX) -> {
+                                            logEntryFromLine(parts[0])?.let(loadedEntries::add)
+                                        }
+                                    }
+                                }
                             }
                         }
 
@@ -405,8 +431,39 @@ object Data {
         }
 
         GroupManager.notepad = notepad
+        if (savedRound != null) FightLog.restore(savedRound!!, loadedEntries) else FightLog.clear()
         println("Loaded ${groupList.size} groups")
         return groupList
+    }
+
+    private fun LogEntry.toLogLine(): String {
+        val e = event
+        val fields = listOf(isPlayer, e.round, e.kind, e.fighter, e.source, e.amount, e.hp, e.maxHp, e.text)
+        return LOG_ENTRY_PREFIX + fields.joinToString(",") { value ->
+            value?.let { URLEncoder.encode(it.toString(), Charsets.UTF_8) }.orEmpty()
+        }
+    }
+
+    private fun logEntryFromLine(line: String): LogEntry? {
+        val raw = line.removePrefix(LOG_ENTRY_PREFIX).split(",")
+        if (raw.size < 9) return null
+        val parts = runCatching { raw.map { URLDecoder.decode(it, Charsets.UTF_8) } }.getOrNull() ?: return null
+        val isPlayer = parts[0] == "true"
+        val round = parts[1].toIntOrNull() ?: return null
+        val kind = FightEventKind.entries.find { it.name == parts[2] } ?: return null
+        val fighter = parts[3].ifEmpty { null }
+        if (fighter == null && kind != FightEventKind.NOTE) return null
+        val event = FightEvent(
+            round = round,
+            kind = kind,
+            fighter = fighter,
+            source = parts[4].ifEmpty { null },
+            amount = parts[5].toIntOrNull(),
+            hp = parts[6].toIntOrNull(),
+            maxHp = parts[7].toIntOrNull(),
+            text = parts[8].ifEmpty { null }
+        )
+        return LogEntry(saved = event, target = null, source = null, isPlayer = isPlayer, undo = null)
     }
 
     fun loadTemplates(): MutableList<Fighter> {

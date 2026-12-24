@@ -137,7 +137,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh FightLogTest CombatTest`
   - Commit: "Record what happens in a fight"
 
-- [ ] 3. Save and load it
+- [x] 3. Save and load it
   - Change: `Data.kt`, `save`: before the line `Notepad:`, only if there are entries: one line `Log:<FightLog.round>`, then per entry one line `L,` and `isPlayer` and the 8 fields in the order of `FightEvent`, each encoded with `URLEncoder`, null as empty, separated by commas. These lines contain no `;;`, so older versions skip them.
   - Change: `load`: in the branch for lines with one part, `else ->`: lines that start with `Log:` or `L,`. An unreadable line is skipped like in the exchange format. After reading, `FightLog.restore(...)`, or `FightLog.clear()` if there was no `Log:` line.
   - Make `save` internal for the test.

@@ -2,6 +2,7 @@ package de.luca.dnd_fight_manager_kmp
 
 import androidx.compose.runtime.mutableStateOf
 import de.luca.dnd_exchange.*
+import java.io.File
 import kotlin.test.*
 
 class FightLogTest {
@@ -138,5 +139,113 @@ class FightLogTest {
         startFight(Fight("Neu", listOf(Participant(EntityRef("1", null), "Mira", "PC", null))))
         assertTrue(FightLog.entries.isEmpty())
         assertEquals(1, FightLog.round)
+    }
+
+    private fun saveFolder() = File(System.getProperty("user.home"), "DnD-Fight-Manager-KMP").also { it.mkdirs() }
+
+    @Test
+    fun saveAndLoadPreservesEventsAndRoundOffset() {
+        val mira = fighter("Mira", hp = 20, entityType = "PC")
+        val ork = fighter("""Ork, "der" ;; 50%""", hp = 30)
+        GroupManager.currentRound = 6
+
+        FightLog.changeStats(ork, FightEventKind.DAMAGE, 7, ork.stats.value.damage(7), source = mira)
+        FightLog.addCondition(mira, conditionFor("Vergiftet", 2, isTurnOver = false), turns = 2, source = ork)
+        val expectedEvents = FightLog.entries.map { it.event }
+
+        Data.save("log-round-6")
+        FightLog.clear()
+        GroupManager.currentRound = 1
+
+        Data.load("log-round-6")
+        assertEquals(expectedEvents, FightLog.entries.map { it.event })
+        assertEquals(listOf(false, true), FightLog.entries.map { it.isPlayer })
+        assertNull(FightLog.undoable)
+
+        FightLog.note("Weiter gehts")
+        assertEquals(6, FightLog.entries.last().event.round)
+    }
+
+    @Test
+    fun loadThenDeleteEverythingKeepsEntries() {
+        val ork = fighter("Ork", hp = 20)
+        GroupManager.currentRound = 6
+        FightLog.changeStats(ork, FightEventKind.DAMAGE, 4, ork.stats.value.damage(4))
+        val expected = FightLog.entries.map { it.event }
+
+        Data.save("log-delete-everything")
+        FightLog.clear()
+
+        val loadedGroups = Data.load("log-delete-everything")
+        val freeGroup = loadedGroups.removeAt(0)
+        GroupManager.deleteEverything()
+        GroupManager.freeGroup.value = freeGroup
+        GroupManager.addAll(loadedGroups)
+        GroupManager.currentIndex = 0
+        GroupManager.currentRound = 1
+
+        assertEquals(expected, FightLog.entries.map { it.event })
+        assertEquals(6, FightLog.round)
+    }
+
+    @Test
+    fun saveWithoutEntriesLooksAsBeforeAndClearsExistingLogOnLoad() {
+        fighter("Ork", hp = 20)
+        GroupManager.notepad = "Notiz"
+        Data.save("no-log")
+
+        val lines = File(saveFolder(), "no-log.txt").readLines()
+        assertTrue(lines.none { it.startsWith("Log:") || it.startsWith("L,") })
+        assertEquals("}}", lines[lines.indexOf("Notepad:") - 1])
+
+        FightLog.note("Vorheriger Kampf")
+        assertEquals(1, FightLog.entries.size)
+
+        Data.load("no-log")
+        assertTrue(FightLog.entries.isEmpty())
+        assertEquals(1, FightLog.round)
+
+        // Old save format (same as InitiativeTest) also loads cleanly without entries
+        FightLog.note("Noch ein Kampf")
+        File(saveFolder(), "old-rules.txt").writeText("""
+            Goblins;;1.0,0.0,0.0,1.0;;id;;MANUAL,20,NORMAL,5,true
+            {{
+            id;;Goblin;;Info;;12;;e,;;3;;15,7,4,0,true
+            }}
+            Notepad:
+            = x
+        """.trimIndent())
+        Data.load("old-rules")
+        assertTrue(FightLog.entries.isEmpty())
+        assertEquals("x", GroupManager.notepad)
+    }
+
+    @Test
+    fun notesWithLogPrefixStayNotesAndUnreadableLogLinesAreSkipped() {
+        fighter("Ork", hp = 20)
+        GroupManager.notepad = "Erste Zeile\nLog:3\nL,false,2,NOTE,,,,,,,Text"
+        Data.save("note-with-log")
+
+        FightLog.note("Alt")
+        Data.load("note-with-log")
+        assertEquals("Erste Zeile\nLog:3\nL,false,2,NOTE,,,,,,,Text", GroupManager.notepad)
+        assertTrue(FightLog.entries.isEmpty())
+
+        File(saveFolder(), "corrupt-log.txt").writeText("""
+            Free;;1.0,1.0,1.0,1.0;;id
+            {{
+            }}
+            Log:4
+            L,false,2,TELEPORT,Ork,,,,,
+            L,false,bad,DAMAGE,Ork,,,,,
+            L,false,2,DAMAGE,,,,,,
+            L,false,2,NOTE,,,,,,Hallo
+            Notepad:
+            = ok
+        """.trimIndent())
+        Data.load("corrupt-log")
+        assertEquals(listOf(FightEvent(2, FightEventKind.NOTE, fighter = null, text = "Hallo")), FightLog.entries.map { it.event })
+        assertEquals(4, FightLog.round)
+        assertEquals("ok", GroupManager.notepad)
     }
 }
