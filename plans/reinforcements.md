@@ -40,7 +40,7 @@ During a fight, a window of the Dungeon Master Manager opens from here. There th
 
 ## Steps
 
-- [ ] 1. The exchange format, in both repos
+- [x] 1. The exchange format, in both repos
   - Change: `Exchange.kt`
     ```kotlin
     /** Asks the Dungeon Master Manager for more fighters. [groups] are those that exist, to choose from. */
