@@ -682,28 +682,36 @@ fun notepadPopUp(showNotepadPopup: MutableState<Boolean>) {
 
 @Composable
 private fun notepadContent() {
-    OutlinedTextField(
-        value = GroupManager.notepad,
-        onValueChange = { text ->
-            GroupManager.notepad = text
-        },
-        modifier = Modifier
-            .fillMaxSize()
-            .onPreviewKeyEvent { event ->
-                if (event.type == KeyEventType.KeyDown) {
-                    when (event.key) {
-                        Key.Escape -> {
-                            menuFocusRequester.requestFocus()
-                            true
-                        }
-                        else -> false
-                    }
-                } else {
-                    false
-                }
+    Column(Modifier.fillMaxSize()) {
+        OutlinedTextField(
+            value = GroupManager.notepad,
+            onValueChange = { text ->
+                GroupManager.notepad = text
             },
-        singleLine = false
-    )
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .onPreviewKeyEvent { event ->
+                    if (event.type == KeyEventType.KeyDown) {
+                        when (event.key) {
+                            Key.Escape -> {
+                                menuFocusRequester.requestFocus()
+                                true
+                            }
+                            else -> false
+                        }
+                    } else {
+                        false
+                    }
+                },
+            singleLine = false
+        )
+        Text(
+            "Tipp: Eine Zeile \"Runde 5: ...\" erinnert dich in dieser Runde.",
+            color = Color.Gray,
+            modifier = Modifier.padding(top = 6.dp)
+        )
+    }
 }
 
 @Composable
@@ -933,7 +941,10 @@ fun currentRoundManagement() {
     )
     Text(currentRound.toString())
     IconButton(
-        onClick = { currentRound++ },
+        onClick = {
+            currentRound++
+            showRoundEvents(currentRound)
+        },
         content = { Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowRight,
             contentDescription = "Vorwärts"

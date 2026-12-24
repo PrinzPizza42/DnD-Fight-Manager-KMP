@@ -78,7 +78,7 @@ Small tools for the table: type sums as damage, give temporary HP to several fig
   - Check: `./check.sh`
   - Commit: "Mark death saving throws"
 
-- [ ] 5. Events.
+- [x] 5. Events.
   - New: `internal fun eventsOf(notes: String, round: Int): List<String>`. `Notice` gets `isSticky`: stays until closed, but not red.
   - Call it in `advanceTurn` if `currentRound` has grown, and at the arrow for the next round in `currentRoundManagement`.
   - Below the notes: "Tipp: Eine Zeile \"Runde 5: ...\" erinnert dich in dieser Runde." in gray.
@@ -93,6 +93,6 @@ Small tools for the table: type sums as damage, give temporary HP to several fig
 
 ## Done when
 
-- [ ] `./check.sh` passes
-- [ ] README has one line per feature
+- [x] `./check.sh` passes
+- [x] README has one line per feature
 - [ ] Click through by the user: "8+5" as damage, temporary HP for a group, a counter that refills, a character at 0 HP and healed again. Save, load, "Fortsetzen".

@@ -113,4 +113,34 @@ class NoticeTest {
             assertFalse(isShown("Rückgängig"))
         }
     }
+
+    @Test
+    fun roundEventsParseCorrectlyAndTriggerOnlyWhenRoundAdvances() {
+        val notes = """
+            runde 5 : A
+            Runde 50: B
+            In Runde 5: C
+            Runde 5: D
+            Runde 1: Ignoriert
+        """.trimIndent()
+
+        assertEquals(listOf("Runde 5: A", "Runde 5: D"), eventsOf(notes, 5))
+        assertEquals(emptyList(), eventsOf(notes, 1))
+
+        fighter("A")
+        fighter("B")
+        GroupManager.notepad = notes
+        GroupManager.currentRound = 4
+
+        // Advancing within round 4 shows nothing
+        advanceTurn()
+        assertTrue(Notices.all.isEmpty())
+
+        // Advancing into round 5 shows sticky non-error notice
+        advanceTurn()
+        val notice = Notices.all.single()
+        assertTrue(notice.isSticky)
+        assertFalse(notice.isError)
+        assertEquals("Runde 5: A\nRunde 5: D", notice.text)
+    }
 }

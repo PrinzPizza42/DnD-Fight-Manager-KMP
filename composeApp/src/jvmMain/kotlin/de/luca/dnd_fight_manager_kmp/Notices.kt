@@ -29,7 +29,7 @@ import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 @OptIn(ExperimentalUuidApi::class)
-class Notice(val text: String, val isError: Boolean, val action: Int?) {
+class Notice(val text: String, val isError: Boolean, val action: Int?, val isSticky: Boolean = false) {
     val id = Uuid.random()
 }
 
@@ -37,9 +37,9 @@ object Notices {
     private val _all = mutableStateListOf<Notice>()
     val all: List<Notice> = _all
 
-    fun show(text: String, isError: Boolean = false, action: Int? = null) {
+    fun show(text: String, isError: Boolean = false, action: Int? = null, isSticky: Boolean = false) {
         while (_all.size >= 3) _all.removeAt(0)
-        _all.add(Notice(text, isError, action))
+        _all.add(Notice(text, isError, action, isSticky))
     }
 
     fun close(notice: Notice) {
@@ -74,7 +74,22 @@ fun showFallen(fallen: List<Fighter>) {
     Notices.show(text, action = FightLog.undoable?.action)
 }
 
+internal fun eventsOf(notes: String, round: Int): List<String> {
+    if (round <= 1) return emptyList()
+    val pattern = Regex("""^runde\s+$round\s*:\s*(.+)$""", RegexOption.IGNORE_CASE)
+    return notes.lines().mapNotNull { line ->
+        val text = pattern.matchEntire(line)?.groupValues?.get(1)?.trim()
+        if (text.isNullOrEmpty()) null else "Runde $round: $text"
+    }
+}
+
+fun showRoundEvents(round: Int) {
+    val events = eventsOf(GroupManager.notepad, round)
+    if (events.isNotEmpty()) Notices.show(events.joinToString("\n"), isSticky = true)
+}
+
 fun advanceTurn() {
+    val roundBefore = GroupManager.currentRound
     val activeBefore = GroupManager.fighters.mapIndexedNotNull { index, fighter ->
         if (fighter.isDefeated) return@mapIndexedNotNull null
         val isTurnOver = index < GroupManager.currentIndex
@@ -97,6 +112,7 @@ fun advanceTurn() {
         conditions.filter { it.remaining(isTurnOver) == 0 }.map { "${it.name} ist vorbei: ${fighter.name.value}" }
     }
     if (ended.isNotEmpty()) Notices.show(ended.joinToString(", "))
+    if (GroupManager.currentRound > roundBefore) showRoundEvents(GroupManager.currentRound)
 }
 
 @OptIn(ExperimentalUuidApi::class)
@@ -121,7 +137,7 @@ fun noticeHost() {
             Notices.all.forEach { notice ->
                 key(notice.id) {
                     LaunchedEffect(Unit) {
-                        if (!notice.isError) {
+                        if (!notice.isError && !notice.isSticky) {
                             delay(6000)
                             Notices.close(notice)
                         }
@@ -138,7 +154,7 @@ fun noticeHost() {
                         Text(
                             notice.text,
                             color = Color.White,
-                            maxLines = 3,
+                            maxLines = if (notice.isSticky) 10 else 3,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
@@ -152,7 +168,7 @@ fun noticeHost() {
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                             ) { Text("Rückgängig") }
                         }
-                        if (notice.isError) {
+                        if (notice.isError || notice.isSticky) {
                             TextButton(
                                 onClick = {
                                     Notices.close(notice)

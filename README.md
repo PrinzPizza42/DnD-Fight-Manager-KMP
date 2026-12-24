@@ -19,6 +19,7 @@ A Desktop application built with **Kotlin Multiplatform** and **Compose Multipla
 - **Save & Load:** Persist your encounter data by saving and loading it, so you never lose your progress during a session.
 - **Crash Recovery:** Automatically backs up the active fight (including turn order, round, and conditions) and offers to restore it on the next start.
 - **Notepad:** A built-in notepad for keeping track of encounter-specific notes or GM secrets.
+- **Round Events:** Lines starting with `Runde <n>:` in the notes trigger a sticky reminder message when that round begins.
 - **Clear All Data:** Reset the entire application (without touching the saves) by clearing all fighters and groups.
 - **Fighter Cloning:** Quickly copy existing fighters to manage swarms or groups of identical enemies.
 - **Fights from the Dungeon Master Manager:** "Start fight" in that app opens the fight here, with one group per monster or NPC. "Infos" on a fighter shows its notes, image and PDF in that app. "Kampf beenden" sends a log and the remaining HP of NPCs and monsters back, after you confirmed what to keep. The exchange format is in `Exchange.kt`, which is identical in both projects.
