@@ -143,4 +143,20 @@ class NoticeTest {
         assertFalse(notice.isError)
         assertEquals("Runde 5: A\nRunde 5: D", notice.text)
     }
+
+    @Test
+    fun stickyAndErrorNoticesAreNotPushedOutByTransientOnes() {
+        Notices.show("E", isSticky = true)
+        Notices.show("m0")
+        Notices.show("m1")
+        Notices.show("m2")
+        assertEquals(listOf("E", "m1", "m2"), Notices.all.map { it.text })
+
+        Notices.clear()
+        Notices.show("E", isError = true)
+        Notices.show("m0")
+        Notices.show("m1")
+        Notices.show("m2")
+        assertEquals(listOf("E", "m1", "m2"), Notices.all.map { it.text })
+    }
 }

@@ -254,10 +254,12 @@ object FightLog {
 
     fun undo(): List<FightEvent> {
         val last = undoable ?: return emptyList()
-        val indices = _entries.indices.filter { _entries[it].undo != null && _entries[it].action == last.action }
-        val events = indices.map { _entries[it].event }
-        for (i in indices.asReversed()) {
-            _entries.removeAt(i).undo?.invoke()
+        // By entry, not by index: undoing a deletion can put a JOINED entry back in between
+        val undone = _entries.filter { it.undo != null && it.action == last.action }
+        val events = undone.map { it.event }
+        for (entry in undone.asReversed()) {
+            _entries.remove(entry)
+            entry.undo?.invoke()
         }
         return events
     }

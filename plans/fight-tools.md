@@ -86,7 +86,7 @@ Small tools for the table: type sums as damage, give temporary HP to several fig
   - Check: `./check.sh`
   - Commit: "Remind of events in a round"
 
-- [ ] 6. Two bugs from the review
+- [x] 6. Two bugs from the review
   - Undoing the deletion of a group whose fighters joined during the fight loses some of them. A, B, then G1, G2, G3 join in a group, delete the group, undo: G2 is missing. `FightLog.undo` removes entries by index, but undoing a deletion puts a `JOINED` entry back in between.
     Change in `FightLog.undo`, from `val indices` to the end of the loop:
     ```kotlin

@@ -504,6 +504,30 @@ class FightLogTest {
 
     @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
     @Test
+    fun undoingDeletionOfJoinedGroupRestoresAllFightersEntriesAndTurn() {
+        fighter("A")
+        val b = fighter("B")
+        GroupManager.nextTurn() // B has the turn
+
+        val goblins = Group(mutableStateOf("Goblins"))
+        GroupManager.add(goblins)
+        listOf("G1", "G2", "G3").forEach { name ->
+            val f = Fighter(mutableStateOf(name)).also(goblins::addFighter)
+            FightLog.joined(f)
+        }
+        val entriesBefore = FightLog.entries.map { it.event }
+
+        FightLog.asOneAction { goblins.fighters.value.forEach(FightLog::delete) }
+        GroupManager.deleteGroupWithAllFighters(goblins)
+
+        FightLog.undo()
+        assertEquals(listOf("A", "B", "G1", "G2", "G3"), GroupManager.fighters.map { it.name.value })
+        assertEquals(entriesBefore, FightLog.entries.map { it.event })
+        assertSame(b, FightLog.currentFighter)
+    }
+
+    @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
+    @Test
     fun transferFighterKeepsOrderTurnAndFreeGroup() {
         val goblins = Group(mutableStateOf("Goblins"))
         GroupManager.add(goblins)

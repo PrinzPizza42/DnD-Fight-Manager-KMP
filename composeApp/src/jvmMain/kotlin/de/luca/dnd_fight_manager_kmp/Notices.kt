@@ -38,7 +38,8 @@ object Notices {
     val all: List<Notice> = _all
 
     fun show(text: String, isError: Boolean = false, action: Int? = null, isSticky: Boolean = false) {
-        while (_all.size >= 3) _all.removeAt(0)
+        // Messages that stay until they are closed must not be pushed out by those that vanish anyway
+        while (_all.size >= 3) _all.remove(_all.firstOrNull { !it.isSticky && !it.isError } ?: _all.first())
         _all.add(Notice(text, isError, action, isSticky))
     }
 
