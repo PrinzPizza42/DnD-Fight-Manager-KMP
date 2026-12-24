@@ -690,7 +690,8 @@ object Data {
             stats = mutableStateOf(statsFromText(parts.getOrNull(6))),
             conditions = mutableStateOf(conditionsFromText(parts.getOrNull(7))),
             skipWhenDown = mutableStateOf(parts.getOrNull(6)?.split(",")?.getOrNull(4) == "true"),
-            entityType = parts.getOrNull(4)?.let(::entityTypeFromText)
+            entityType = parts.getOrNull(4)?.let(::entityTypeFromText),
+            counters = mutableStateOf(countersFromText(parts.getOrNull(8)))
         )
     }
 }

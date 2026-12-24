@@ -60,7 +60,7 @@ Small tools for the table: type sums as damage, give temporary HP to several fig
   - Check: `./check.sh ActionTest FightLogTest`
   - Commit: "Give temporary hit points to several fighters"
 
-- [ ] 3. Counters
+- [x] 3. Counters
   - New: `Counters.kt`: `data class Counter(val name: String, val value: Int, val max: Int? = null, val refills: Boolean = false)`, the chip, and the part for `showStatsOverlay`. `Fighter` gets the last parameter `val counters: MutableState<List<Counter>> = mutableStateOf(emptyList())`.
   - Save format: field 9 of the line (`parts[8]`, after the conditions): `name:value:max:refills` joined with ",", name with `URLEncoder`, no maximum is empty. `combatToText` returns the third text only if there are counters. It returns null only if there are none either.
   - `copy()`: the maximum, or 0 without one. `advanceTurn` in `Notices.kt`: fill those of the fighter whose turn begins.

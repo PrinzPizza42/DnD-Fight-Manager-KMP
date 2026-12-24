@@ -11,6 +11,7 @@ A Desktop application built with **Kotlin Multiplatform** and **Compose Multipla
 - **Multi-Target Actions:** Apply damage (full, half, or double), healing, temporary HP, or conditions to several fighters at once in a single undoable step.
 - **Damage & Healing Sums:** Type sums like `8+5+3` directly into damage and healing fields; the action button previews the total.
 - **Saved Conditions:** Save frequently used custom conditions with optional durations across fights.
+- **Fighter Counters:** Add up to 6 custom counters per fighter (with optional maximum and automatic per-turn refill), saved with fights and templates.
 - **Messages & Visual Feedback:** HP buttons flash red or green on change, and short status messages report multi-target actions, fallen fighters, ending conditions, undos, and save results.
 - **Turn Tracking:** Easily navigate through the initiative order. The app keeps track of the current fighter and automatically increments the round counter when a full round is completed.
 - **Fight Log:** Automatically records damage, healing, conditions, arrivals, and round notes with undo support, saves them with the fight, and sends them to the Dungeon Master Manager.

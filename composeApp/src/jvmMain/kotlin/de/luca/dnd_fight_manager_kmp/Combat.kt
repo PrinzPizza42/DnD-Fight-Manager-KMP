@@ -36,6 +36,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -207,6 +208,11 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
                     FightLog.removeCondition(fighter, condition)
                 }
             }
+            fighter.counters.value.forEachIndexed { idx, counter ->
+                counterChip(counter) { updated ->
+                    fighter.counters.value = fighter.counters.value.toMutableList().apply { set(idx, updated) }
+                }
+            }
             smallButton("+ Zustand") { showActionOverlay(FightLog.currentFighter, ActionMode.CONDITION, listOf(fighter)) }
         }
     }
@@ -340,11 +346,17 @@ private fun showStatsOverlay(fighter: Fighter) = Overlay.showOverlay({
     var tempHp by remember { mutableStateOf(TextFieldValue(old.tempHp.takeIf { it > 0 }?.toString().orEmpty())) }
     var armorClass by remember { mutableStateOf(TextFieldValue(old.armorClass?.toString().orEmpty())) }
     var skipWhenDown by remember { mutableStateOf(fighter.skipWhenDown.value) }
+    val counterDrafts = remember {
+        mutableStateListOf<CounterDraft>().apply {
+            fighter.counters.value.forEach { c -> add(CounterDraft(c.name, c.max, c.refills, existingValue = c.value)) }
+        }
+    }
 
     fun apply() {
         val max = maxHp.text.toIntOrNull()
         FightLog.changeStats(fighter, FightEventKind.HP_SET, null, CombatStats(armorClass.text.toIntOrNull(), max, hp.text.toIntOrNull() ?: max, tempHp.text.toIntOrNull() ?: 0))
         fighter.skipWhenDown.value = skipWhenDown
+        fighter.counters.value = counterDrafts.mapNotNull { it.toCounter() }.take(MAX_COUNTERS)
         closeOverlay()
     }
 
@@ -359,6 +371,7 @@ private fun showStatsOverlay(fighter: Fighter) = Overlay.showOverlay({
             Checkbox(checked = skipWhenDown, onCheckedChange = { skipWhenDown = it })
             Text("Bei 0 TP besiegt: Zug überspringen")
         }
+        counterEditorSection(counterDrafts, ::apply)
         Button(onClick = { apply() }, modifier = Modifier.align(Alignment.CenterHorizontally), content = { Text("Übernehmen") })
     }
 })

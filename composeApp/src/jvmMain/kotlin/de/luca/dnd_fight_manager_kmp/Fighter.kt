@@ -64,7 +64,8 @@ data class Fighter(
     /** False for players, because they still make death saving throws. */
     val skipWhenDown: MutableState<Boolean> = mutableStateOf(false),
     /** Such as "PC", "NPC" or "Monster". Null for fighters that were created here. */
-    val entityType: String? = null
+    val entityType: String? = null,
+    val counters: MutableState<List<Counter>> = mutableStateOf(emptyList())
 ) {
     val isPlayer: Boolean get() = entityType == "PC"
     val isDefeated: Boolean get() = skipWhenDown.value && stats.value.hp == 0
@@ -197,7 +198,8 @@ data class Fighter(
             entity,
             mutableStateOf(stats.value.let { it.copy(hp = it.maxHp ?: it.hp, tempHp = 0) }),
             skipWhenDown = mutableStateOf(skipWhenDown.value),
-            entityType = entityType
+            entityType = entityType,
+            counters = mutableStateOf(counters.value.map { it.copy(value = it.max ?: 0) })
         )
     }
 
@@ -228,9 +230,11 @@ data class Fighter(
             if(remaining != null && remaining <= 0) null
             else "${URLEncoder.encode(condition.name, Charsets.UTF_8)}:${remaining ?: ""}"
         }
-        if(stats == CombatStats() && conditions.isEmpty() && !skipWhenDown.value) return null
+        if(stats == CombatStats() && conditions.isEmpty() && !skipWhenDown.value && counters.value.isEmpty()) return null
         val values = listOf(stats.armorClass ?: "", stats.maxHp ?: "", stats.hp ?: "", stats.tempHp, skipWhenDown.value)
-        return listOf(values.joinToString(","), conditions.joinToString(","))
+        val result = mutableListOf(values.joinToString(","), conditions.joinToString(","))
+        if(counters.value.isNotEmpty()) result += countersToText(counters.value)
+        return result
     }
 }
 

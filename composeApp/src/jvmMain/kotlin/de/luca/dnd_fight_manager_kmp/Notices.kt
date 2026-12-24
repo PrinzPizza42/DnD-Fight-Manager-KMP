@@ -82,6 +82,13 @@ fun advanceTurn() {
         if (active.isEmpty()) null else fighter to active
     }
     GroupManager.nextTurn()
+    FightLog.currentFighter?.let { current ->
+        if (current.counters.value.any { it.refills && it.max != null && it.value < it.max }) {
+            current.counters.value = current.counters.value.map { c ->
+                if (c.refills && c.max != null) c.copy(value = c.max) else c
+            }
+        }
+    }
     val ended = activeBefore.flatMap { (fighter, conditions) ->
         if (fighter.isDefeated) return@flatMap emptyList()
         val index = GroupManager.fighters.indexOfFirst { it === fighter }
