@@ -2,6 +2,8 @@ package de.luca.dnd_fight_manager_kmp
 
 import de.luca.dnd_exchange.*
 import java.io.File
+import java.io.StringReader
+import java.util.Properties
 import kotlin.test.*
 
 /** Initiative is only typed in. Files from the time when it could be rolled still have to work. */
@@ -19,8 +21,20 @@ class InitiativeTest {
 
     @Test
     fun aFightWithRulesOpensNoWindowAndRollsNothing() {
-        val rule = InitiativeRule(InitiativeMode.ROLL_EACH, modifier = 5)
-        startFight(Fight("x", listOf(Participant(EntityRef("1", null), "Goblin", "Monster", null, 2, 3, rule)), "Falle"))
+        val text = """
+            formatVersion=1
+            name=x
+            notes=Falle
+            participants=1
+            participant.0.entityId=1
+            participant.0.name=Goblin
+            participant.0.type=Monster
+            participant.0.count=2
+            participant.0.initiativeBonus=3
+            participant.0.initiative=ROLL_EACH,20,NORMAL,5,false
+        """.trimIndent()
+        val fight = Properties().apply { load(StringReader(text)) }.toFight()
+        startFight(fight)
         assertFalse(Overlay.isActive)
         assertEquals("Falle", GroupManager.notepad)
         assertEquals(listOf(0, 0), GroupManager.fighters.map { it.initiative.value })
