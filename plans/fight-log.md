@@ -75,7 +75,7 @@ The entries are cleared when a fight is started, when everything is deleted and 
 
 Each step compiles, is tested and gets its own commit.
 
-- [ ] 1. Entries in the exchange format, in both repos
+- [x] 1. Entries in the exchange format, in both repos
   - Change: `Exchange.kt`
     ```kotlin
     enum class FightEventKind { DAMAGE, HEALING, HP_SET, CONDITION_ADDED, CONDITION_REMOVED, JOINED, LEFT, NOTE }
