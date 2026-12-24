@@ -84,6 +84,39 @@ object FightLog {
         )
     }
 
+    fun giveTempHp(targets: List<Fighter>, amount: Int, source: Fighter? = null) {
+        if (amount <= 0) return
+        val changed = mutableListOf<Pair<Fighter, Int>>()
+        for (fighter in targets) {
+            if (!isPresent(fighter)) continue
+            val stats = fighter.stats.value
+            if (stats.hp == null || amount <= stats.tempHp) continue
+            changed += fighter to stats.tempHp
+            fighter.stats.value = stats.copy(tempHp = amount)
+        }
+        if (changed.isEmpty()) return
+        val targetText = if (changed.size == 1) changed.single().first.name.value else "${changed.size} Kämpfer"
+        val actualSource = source?.takeUnless { changed.size == 1 && changed.single().first === it }
+        val who = if (actualSource != null) "${actualSource.name.value} → $targetText" else targetText
+        val text = "$who: $amount temporäre TP"
+        _entries.add(
+            LogEntry(
+                saved = FightEvent(round, FightEventKind.NOTE, fighter = null, text = text),
+                target = null,
+                source = actualSource,
+                isPlayer = false,
+                undo = {
+                    changed.forEach { (fighter, oldTempHp) ->
+                        if (isPresent(fighter)) {
+                            fighter.stats.value = fighter.stats.value.copy(tempHp = oldTempHp)
+                        }
+                    }
+                },
+                action = actionNumber()
+            )
+        )
+    }
+
     fun addCondition(fighter: Fighter, condition: Condition, turns: Int?, source: Fighter? = null) {
         val replaced = fighter.conditions.value.firstOrNull { it.name == condition.name }
         fighter.conditions.value = fighter.conditions.value.filterNot { it.name == condition.name } + condition

@@ -51,7 +51,7 @@ import kotlinx.coroutines.launch
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
-enum class ActionMode(val label: String) { DAMAGE("Schaden"), HEAL("Heilen"), CONDITION("Zustand") }
+enum class ActionMode(val label: String) { DAMAGE("Schaden"), HEAL("Heilen"), TEMP_HP("Temp. TP"), CONDITION("Zustand") }
 
 enum class Share(val label: String) {
     FULL("voll"), HALF("halb"), DOUBLE("doppelt");
@@ -192,7 +192,17 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
             amountFocus.requestFocus()
             return
         }
-        applyAmount(activeMode, currentSource, number, activeTargets.map { it to (selected[it.id] ?: Share.FULL) })
+        if (activeMode == ActionMode.TEMP_HP) {
+            val sizeBefore = FightLog.entries.size
+            FightLog.giveTempHp(activeTargets, number, currentSource)
+            if (FightLog.entries.size > sizeBefore && activeTargets.size >= 2) {
+                val entry = FightLog.undoable
+                val text = entry?.event?.text
+                if (text != null) Notices.show(text, action = entry.action)
+            }
+        } else {
+            applyAmount(activeMode, currentSource, number, activeTargets.map { it to (selected[it.id] ?: Share.FULL) })
+        }
         Overlay.closeOverlay()
     }
 
@@ -370,7 +380,13 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
                             onClick = ::submitAmount,
                             colors = ButtonDefaults.buttonColors(contentColor = Color.White)
                         ) {
-                            Text((if (activeMode == ActionMode.DAMAGE) "Schaden zufügen" else "TP heilen") + suffix)
+                            val label = when (activeMode) {
+                                ActionMode.DAMAGE -> "Schaden zufügen"
+                                ActionMode.HEAL -> "TP heilen"
+                                ActionMode.TEMP_HP -> "Temporäre TP geben"
+                                ActionMode.CONDITION -> ""
+                            }
+                            Text(label + suffix)
                         }
                     }
                 } else {

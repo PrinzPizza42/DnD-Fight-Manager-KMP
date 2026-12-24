@@ -53,7 +53,7 @@ Small tools for the table: type sums as damage, give temporary HP to several fig
   - Check: `./check.sh CombatTest ActionTest`
   - Commit: "Add up numbers for damage and healing"
 
-- [ ] 2. Temporary HP for several fighters
+- [x] 2. Temporary HP for several fighters
   - Change: `ActionMode.TEMP_HP("Temp. TP")`. `FightLog.giveTempHp(targets: List<Fighter>, amount: Int, source: Fighter?)`: sets `maxOf(tempHp, amount)`, adds one `NOTE`. If nobody gets more than before, nothing is recorded. Undo sets the old `tempHp` of those who are still there. The text is built when recording.
   - "Alle" and the groups do not skip the source here, as in "Heilen".
   - Test: `ActionTest`: 8 to A (0) and B (10): 8 and 10. Undo: 0 and 10. The entry is a `NOTE`. Four modes fit into one row next to "von Mira" (screenshot).

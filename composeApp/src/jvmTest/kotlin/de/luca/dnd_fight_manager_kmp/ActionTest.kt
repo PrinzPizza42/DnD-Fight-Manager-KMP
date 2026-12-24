@@ -294,4 +294,41 @@ class ActionTest {
             assertEquals(7, ork.stats.value.hp)
         }
     }
+
+    @Test
+    fun giveTempHpKeepsHigherValueRecordsNoteAndUndoes() {
+        val mira = fighter("Mira", hp = 20)
+        val a = fighter("A", hp = 20)
+        val b = fighter("B", hp = 20)
+        b.stats.value = b.stats.value.copy(tempHp = 10)
+
+        FightLog.giveTempHp(listOf(a, b), 8, mira)
+        assertEquals(8, a.stats.value.tempHp)
+        assertEquals(10, b.stats.value.tempHp)
+        val entry = FightLog.entries.single()
+        assertEquals(de.luca.dnd_exchange.FightEventKind.NOTE, entry.event.kind)
+        assertEquals("Mira → A: 8 temporäre TP", entry.event.text)
+
+        FightLog.undo()
+        assertEquals(0, a.stats.value.tempHp)
+        assertEquals(10, b.stats.value.tempHp)
+        assertTrue(FightLog.entries.isEmpty())
+    }
+
+    @Test
+    fun fourModesFitInOneRowNextToSourceButton() {
+        fighter("Mira", hp = 20)
+        UiDriver.run(content = { App(mutableStateOf("x")) }) {
+            press(Key.A, alt = true)
+            clickLast("Temp. TP")
+            waitForText("Temporäre TP geben")
+            screenshot("action-4-modes")
+            val damageBounds = boundsOf("Schaden", index = 1)
+            val tempBounds = boundsOf("Temp. TP")
+            val sourceBounds = boundsOf("von Mira")
+            assertEquals(damageBounds.center.y, tempBounds.center.y, 4f)
+            assertEquals(damageBounds.center.y, sourceBounds.center.y, 4f)
+            assertTrue(tempBounds.right < sourceBounds.left)
+        }
+    }
 }
