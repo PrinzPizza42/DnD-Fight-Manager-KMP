@@ -86,6 +86,28 @@ Small tools for the table: type sums as damage, give temporary HP to several fig
   - Check: `./check.sh`
   - Commit: "Remind of events in a round"
 
+- [ ] 6. Two bugs from the review
+  - Undoing the deletion of a group whose fighters joined during the fight loses some of them. A, B, then G1, G2, G3 join in a group, delete the group, undo: G2 is missing. `FightLog.undo` removes entries by index, but undoing a deletion puts a `JOINED` entry back in between.
+    Change in `FightLog.undo`, from `val indices` to the end of the loop:
+    ```kotlin
+    // By entry, not by index: undoing a deletion can put a JOINED entry back in between
+    val undone = _entries.filter { it.undo != null && it.action == last.action }
+    val events = undone.map { it.event }
+    for (entry in undone.asReversed()) {
+        _entries.remove(entry)
+        entry.undo?.invoke()
+    }
+    ```
+  - An event of a round disappears after three more messages, although it should stay until it is closed. Change in `Notices.show`:
+    ```kotlin
+    // Messages that stay until they are closed must not be pushed out by those that vanish anyway
+    while (_all.size >= 3) _all.remove(_all.firstOrNull { !it.isSticky && !it.isError } ?: _all.first())
+    ```
+  - Test: `FightLogTest`: the case above, B has the turn. After one undo: order A, B, G1, G2, G3, the entries are the same as before the deletion, B has the turn.
+  - Test: `NoticeTest`: one sticky message "E", then "m0", "m1", "m2": "E", "m1", "m2" are left. The same with an error instead of the sticky one.
+  - Check: `./check.sh`
+  - Commit: "Bring back whole groups with undo and keep events visible"
+
 ## Risks
 
 - Old saves and templates must load, and the free group must stay the first one in the file.
