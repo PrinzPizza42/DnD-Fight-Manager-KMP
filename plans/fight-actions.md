@@ -1,4 +1,4 @@
-# Actions on several fighters, saved conditions, messages
+# Actions on several fighters, saved conditions, messages, undo for deleting, recovery
 
 Status: planned
 Branch: `fight-actions`, created from `master` (contains the finished `fight-log`)
@@ -6,7 +6,7 @@ Other app: not affected, it can stay on `master`. `plans/reinforcements.md` come
 
 ## Goal
 
-One window applies damage, healing or a condition from one fighter to any number of others, with half damage for those who made their saving throw. Conditions that are used often can be saved. HP flash green or red when they change, and short messages say what happened, with a button to take it back.
+One window applies damage, healing or a condition from one fighter to any number of others, with half damage for those who made their saving throw. Conditions that are used often can be saved. HP flash green or red when they change, and short messages say what happened, with a button to take it back. Deleted fighters can be brought back, and after a crash the fight continues where it was.
 
 ## Behavior
 
@@ -25,6 +25,8 @@ Right side for "Zustand":
 | [Dauer in eigenen Zügen (leer = unbegrenzt)]                        |
 | Gespeichert                              [Bearbeiten]               |
 | [Gesegnet 10] [Vergiftet 3]                                         |
+| Bei den Zielen                                                      |
+| [Blind ✕] [Liegend ✕]                                              |
 | Alle Zustände                                                       |
 | [Betäubt] [Bewusstlos] ...                                          |
 | [Eigener Zustand]                                                   |
@@ -50,6 +52,21 @@ Right side for "Zustand":
 - Clicking a saved one applies it with its duration. If the field for the duration is filled, that one counts.
 - "Bearbeiten" shows a cross on each, and a click then deletes it. The button says "Fertig" meanwhile. Without saved conditions, both the title "Gespeichert" and the button are missing.
 
+**Removing a condition from several**: "Bei den Zielen" lists every condition that at least one ticked fighter has, each name once. A click removes it from all ticked fighters and closes the window. Without any, the title is missing too. The cross on a condition in the list of fighters stays.
+
+**Deleting fighters** can be undone with Alt+Z, "Verlauf" or the message. This counts for the trash can, Alt+Backspace and "Ja" when deleting a group.
+- The fighter comes back at its old place, in its group, with HP and conditions. A deleted group comes back too.
+- If it had the turn and nobody has moved on since, it gets the turn back. Otherwise whoever has the turn keeps it.
+- It also works before the fight has started and for somebody at 0 HP. Those are still not listed in "Verlauf".
+- "Nein" when deleting a group, and "Wirklich alles löschen?", cannot be undone.
+
+**"Kämpfer- und Gruppenliste leeren"** opens the question "Wirklich alles löschen?" that Alt+Shift+Backspace already has.
+
+**Recovery**: one second after the last change, the fight is written into its own file, with order, turn and round. "Speichern" and its files stay as they are. If a fight is still there when the app starts, it asks: "Der letzte Kampf ist noch da" / "<name>, Runde <n>", with "Wiederherstellen", "Verwerfen" and "Später (Esc)".
+- "Später" keeps the file until there is something new in the app.
+- The file is deleted when the fight is emptied, for example after "Kampf beenden".
+- It also asks after closing the app normally in the middle of a fight. That is intended.
+
 **HP flash**: when HP or temporary HP go down, the button with the HP turns light red, when they go up light green, and fades to white in about a second. Also when undoing. Not when a fighter appears, is loaded, gets its first HP, or scrolls into view.
 
 **Messages**: a small dark box at the bottom above the bar, at the top while a window is open. It disappears after 6 seconds, errors stay until closed with "Schließen". At most 3, the oldest one goes first.
@@ -61,8 +78,10 @@ Right side for "Zustand":
 | Undo | "Rückgängig gemacht: Mira → Ork: 12 Schaden, TP 3/15" | |
 | Alt+Z without anything to undo | "Es gibt nichts rückgängig zu machen" | |
 | Next turn | "Vergiftet ist vorbei: Goblin 1" | |
+| Fighter deleted | "Ork entfernt", for a group "Goblins entfernt: 3 Kämpfer" | Rückgängig |
 | Saved | "Gespeichert: encounter_1" | |
 | Not saved | "Speichern fehlgeschlagen: ..." (error) | |
+| Recovery file not written | "Automatische Sicherung fehlgeschlagen: ..." (error), once until it works again | |
 
 If an "Aktion" with several targets also makes somebody fall, it is one message: "Mira → 3 Kämpfer: 12 Schaden. Bei 0 TP: Goblin 1, Goblin 2".
 
@@ -72,6 +91,7 @@ If an "Aktion" with several targets also makes somebody fall, it is one message:
 
 - No dice, no automatic resistances or saving throws. Half and double are chosen by hand.
 - No message for every single hit in the list: the flash shows it.
+- No reminder for checks of "Konzentration". The user decided against it.
 - No redo. No message for a new round.
 - No sending of saved conditions to the Dungeon Master Manager.
 
@@ -79,6 +99,8 @@ If an "Aktion" with several targets also makes somebody fall, it is one message:
 
 - One window for everything on several fighters. A second one for conditions would have the same list of targets.
 - Targets are remembered by `fighter.id`, not by `Fighter`: it is a data class, and its hash changes when it moves to another group.
+- Deleting can be undone, unlike `plans/fight-log.md` says. Arrivals still cannot.
+- Recovery is always on, although automation is optional otherwise: it changes nothing the user made and only asks.
 - Messages are created where the user clicks, not in `FightLog` or `GroupManager`: loading and tests use those too.
 - `Data.save` swallows errors and closes the window as if everything was saved. That is fixed here.
 
@@ -123,7 +145,8 @@ Each step compiles, is tested and gets its own commit.
   - Change: `FightLogOverlay.kt`: `internal fun List<FightEvent>.describeAction(): String`
     - empty: "". One: `describe()`.
     - Several with the same `kind` (and the same `text` for conditions): `"<source> → 3 Kämpfer: <what>"`, without `"<source> → "` if none has a source. The source is the first that is not null.
-      `<what>`: "12 Schaden", or "6–12 Schaden" for different amounts (smallest, en dash, largest). "5 geheilt" in the same way. "Vergiftet (3 Züge)" as in `describe`.
+      `<what>`: "12 Schaden", or "6–12 Schaden" for different amounts (smallest, en dash, largest). "5 geheilt" in the same way. "Vergiftet (3 Züge)" as in `describe`. "nicht mehr Vergiftet" for `CONDITION_REMOVED`.
+    - Several `LEFT`: "3 Kämpfer verlassen den Kampf".
     - Anything else: "3 Änderungen".
     - The button "Rückgängig: ..." uses `FightLog.undoableEvents.describeAction()`.
   - Test: `FightLogTest`
@@ -157,12 +180,14 @@ Each step compiles, is tested and gets its own commit.
     - `App.kt`: Alt+Z calls `undoWithNotice()`. Both `GroupManager.nextTurn()` in `currentFighterManagement` become `advanceTurn()`.
     - `FightLogOverlay.kt`: the undo button calls `undoWithNotice()`.
     - `Combat.kt`, `use` in `combatLine`: `showFallen` if `hp` was above 0 and is 0 now.
+    - `App.kt`, "Clear all" in `extraMenusPopup`: call `Overlay.showDeleteEverythingOverlay()` instead of deleting.
     - `Data.kt`: `save` returns `Boolean`. It calls `Notices.show` for both results. At the end of `use { out -> ... }`: `if(out.checkError()) throw IOException("Die Datei konnte nicht geschrieben werden")`, because `PrintWriter` reports no errors by itself. In `paintSaveOverlay` the code for Enter and for the button is the same twice: make it one local function that sets `currentListName` and closes only if `save` returned true.
     - Search `grep -rn "nextTurn()\|FightLog.undo()" composeApp/src/jvmMain`: only `Notices.kt` and the definitions are left.
   - Add `Notices.clear()` to the `clear()` of `ActionTest`, `CombatTest`, `EndFightTest`, `FightInboxTest`, `FightLogTest` and `InitiativeTest`.
   - Test: new `NoticeTest`
     - "Blind" for 1 turn on A, who has the turn: `advanceTurn` gives "Blind ist vorbei: A". A second `advanceTurn` gives nothing new. A defeated fighter: nothing.
     - 4 messages: the first one is gone.
+    - `UiDriver`: `click("Extra Funktionen")`, `clickLast("Kämpfer- und Gruppenliste leeren")`: "Wirklich alles löschen?" is shown and the fighters are still there.
     - `Data.save("a/b")` (the folder does not exist) returns false and shows an error. `Data.save("ok")` returns true.
     - `UiDriver`: Ork with 5 HP, 9 damage: "Ork ist bei 0 TP". `clickLast("Rückgängig")`: "TP 5/5", and "Rückgängig gemacht" is shown. Then `press(Key.F, alt = true)` adds a fighter, which proves that the shortcuts still work.
     - `UiDriver`: Ork falls, then 3 damage to A: "Rückgängig" is not shown anymore.
@@ -208,14 +233,17 @@ Each step compiles, is tested and gets its own commit.
   - Change: `ActionOverlay.kt`: mode `CONDITION` with the right side from the sketch, still without "Gespeichert" and "Speichern".
     `fun applyCondition(name: String, turns: Int?, source: Fighter?, targets: List<Fighter>)`: trims, ignores an empty name, uses `FightLog.addCondition` in `asOneAction`. Calculate `isTurnOver` for **each** target, as `showConditionOverlay` does now, or the duration is wrong for those who had their turn.
   - The conditions are between the field for the duration and the one for the own name, in a column with `weight(1f, fill = false)` that scrolls, with a visible scrollbar. Both fields stay visible.
+  - "Bei den Zielen": at the top of that scrolling column. Only conditions with `remaining` null or at least 0, like in `combatLine`.
+    `fun removeConditionFromAll(name: String, targets: List<Fighter>)`: `FightLog.removeCondition` for each condition with this name, in `asOneAction`, and the message for at least 2 fighters.
   - "+ Zustand" in `combatLine` calls `showActionOverlay(FightLog.currentFighter, ActionMode.CONDITION, listOf(fighter))`. Remove `showConditionOverlay`. Move `CONDITIONS` and `optionalNumberField` as internal where they are needed. If `Source` in `Combat.kt` is still used by `combatLine`, it stays.
   - "Hinzufügen" is not disabled for an empty name: it moves the cursor into the field.
   - Test: `ActionTest`
     - A, B, C, B has the turn. "Blind" for 2 turns to all: `remaining` is 2 for each. One undo removes all three. The message is "B → 3 Kämpfer: Blind (2 Züge)".
     - `UiDriver`: `click("+ Zustand")`, `clickLast("Blind")`: only that fighter is blind and the window is closed.
     - `UiDriver`: own condition by typing and Enter, two targets.
+    - "Blind" on A and B with different durations, not on C: `removeConditionFromAll` on all three gives "2 Kämpfer: nicht mehr Blind". One undo restores both durations.
   - Check: `./check.sh ActionTest CombatTest`
-  - Commit: "Add conditions to several fighters at once"
+  - Commit: "Add and remove conditions of several fighters at once"
 
 - [ ] 6. Saved conditions
   - New: `SavedConditions.kt`
@@ -242,18 +270,80 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh`
   - Commit: "Save conditions that are used often"
 
+- [ ] 7. Undo for deleted fighters
+  - Three bugs are fixed on the way. The first two were reproduced:
+    1. The last one in the list has the turn and is deleted: nobody has the turn, and Alt+Backspace or Alt+C then crashes the app (`IndexOutOfBoundsException` in `extraMenusPopup`).
+    2. Choosing another group moves the fighter to the end of the list, and the turn may go to somebody else.
+    3. "Nein" when deleting a group does the same with its fighters.
+  - Change: `Group.kt`, `GroupManager.kt`, `Fighter.kt`
+    - `fightersAdd` and `fightersRemove` set `fighters.value` instead of replacing the state, or changes stay unnoticed by the UI and by step 8.
+    - `Fighter`: the default of `group` becomes `mutableStateOf(GroupManager.freeGroup.value)`. Today it is the state of `freeGroup` itself, and setting `group.value` would replace the free group.
+    - `GroupManager.transferFighter` and `Group.transferFighterToFreeGroup`: remove from one group, add to the other, `fighter.group.value = <new group>`. Do **not** touch `GroupManager.fighters`, `currentIndex` or call `deleteFighter`/`addFighter`.
+    - `Group.restoreFighter(fighter: Fighter, indexInGroup: Int, indexInFight: Int)`: inserts in both lists, with `coerceIn(0, size)`. Raises `currentIndex` if `indexInFight <= currentIndex`, so the turn stays.
+    - `GroupManager.restoreGroup(group: Group, index: Int)`.
+  - Change: `FightLog.kt`
+    - `LogEntry` gets the last parameter `val isHidden: Boolean = false`. `entries` returns only those that are not hidden, so "Verlauf", saving, sending and `hasStarted` need no change. `undoable`, `undoableEvents` and `undo` use all.
+    - `fun delete(fighter: Fighter)` replaces `left`. It remembers the index in the group, in the fight and of the group, `currentIndex`, `currentRound` and whether it had the turn. Then `group.value.deleteFighter(fighter)`. If `currentIndex` is now behind the end and the list is not empty: `currentIndex = 0`, `currentRound++`.
+    - Always adds an entry `LEFT` with undo. It is hidden in the cases where `left` recorded nothing: not started, 0 HP, just joined. For just joined, the `JOINED` entry is removed as before, and undo puts it back.
+    - Undo: if the group is missing in `GroupManager.groups` and is not the free group (compare `uuid.value`), `restoreGroup`. Then `restoreFighter`. If it had the turn, and `currentIndex` and `currentRound` are still those from right after the deletion, set both back.
+  - Call sites, each followed by the message from the table: trash can in `Fighter.kt`; `deleteCurrentFighter` in `App.kt` with `getOrNull(currentIndex)`, the same for `copyCurrentFighter`; "Ja" in `Overlay.deleteGroupPopup`: `asOneAction { group.fighters.value.forEach(FightLog::delete) }`, then `GroupManager.deleteGroupWithAllFighters(group)`. Read the number of fighters before. The other call in `showAllGroupsOverlay` is only for empty groups: remove its `forEach(FightLog::left)`.
+  - `GroupManager.deleteEverything` and `Group.deleteAllFighters` stay as they are.
+  - Test: `FightLogTest`. Change `left` to `delete` in the existing tests. The expected values stay the same.
+    - A, B, C, B has the turn. Delete A, undo: A, B, C, B has the turn. Delete B: C has the turn. Undo: B has it. Delete B, `nextTurn`, undo: the turn stays where it is.
+    - A, B in round 1, B has the turn, delete B: A in round 2. Undo: B in round 1.
+    - Damage 5 to Ork, delete, undo twice: Ork is back with full HP.
+    - Before the start: `entries` is empty, `hasStarted` is false, undo brings the fighter back.
+    - A group of 3 among others, deleted: one undo restores group, order and turn. Also if the first of them had the turn.
+    - `transferFighter` of A in A, B, C: the order stays, A has the turn, and `GroupManager.freeGroup.value` is still the same group.
+  - Test: `ActionTest`, `UiDriver`: A, B, B has the turn. Alt+Delete twice, then Alt+Delete on the empty list, Alt+F still adds a fighter. `clickLast("Rückgängig")` after a deletion brings it back.
+  - Check: `./check.sh`
+  - Commit: "Bring back deleted fighters with undo"
+
+- [ ] 8. Continue after a crash
+  - Change: `Data.kt`, without changing the files of "Speichern"
+    - `internal fun fightAsText(extraLines: List<String> = emptyList()): String` with the code from `save`, the extra lines directly before `Notepad:`. `save` writes this text.
+    - `internal fun parseFight(lines: List<String>): MutableList<Group>` with the code from `load`. `load` calls it.
+    - Move the code behind the click in `paintLoadOverlay` into `internal fun showLoaded(groups: MutableList<Group>, name: String)`. Keep its order: `deleteEverything` comes after reading.
+  - New: `Recovery.kt`: `class Recovery(private val file: Path = <global_settings>/recovery.txt)`
+    - Extra lines, both without `;;`:
+      `Turn:<currentIndex>,<currentRound>,<list name>,<campaignPath or empty>`, texts with `URLEncoder`.
+      `Order:2,0,1`: for each fighter in turn order its position in the file (free group first, then the groups).
+    - `internal fun text(): String?`: null if there are no fighters, no groups and the notepad is blank.
+    - `suspend fun run()`: `snapshotFlow(::text).collectLatest { delay(1000); ... }`. Writes with the atomic function from step 6, moved to `Data.kt`. On null, deletes the file, but only if `run` has seen a fight before. Otherwise an empty app at the start would delete it. An `IOException` shows the message once until writing works again.
+    - `suspend fun offer()`: reads the file in `Dispatchers.IO`, shows the question and returns without waiting for the answer. The text stays in memory for "Wiederherstellen". The question goes into `Overlay.kt` as `showRecoveryOverlay`, built with `showQuestionOverlay`.
+    - `internal fun restore(lines: List<String>)`: `parseFight`, `showLoaded`, then the order, `campaignPath`, round and turn.
+      Conditions are loaded as if it were round 1. Afterwards replace each: `conditionFor(name, lastRound, isTurnOver = index < currentIndex)` with the restored round, or they last too long or too short.
+      The `Log:` line contains the round of the log: `FightLog.restore` gets the parameter `currentRound: Int = 1`, `roundOffset = savedRound - currentRound`.
+      Look for `Turn:` and `Order:` only above `Notepad:`. If `Order:` does not contain every position exactly once, keep the order of the file.
+    - Any exception while restoring: `GroupManager.deleteEverything()`, `GroupManager.fighters.clear()`, `FightLog.clear()`, move the file to `recovery-damaged.txt`, message "Der letzte Kampf konnte nicht gelesen werden" (error).
+  - Change: `App.kt`: `fun App(title: MutableState<String>, recovery: Recovery? = null)`. One `LaunchedEffect(Unit)`: `recovery?.offer()`, `launch { recovery?.run() }`, then `FightInbox().run()`, so a waiting fight does not come before the question. `main.kt` passes one `Recovery()`, created outside of the composable. Tests that open `App` do not pass it, or a fight from one test shows the question in the next.
+  - README: one line.
+  - Test: new `RecoveryTest` with a file in a temporary folder
+    - Two groups, order C, A, B (different from the order of the groups), B has the turn in round 4, A has "Blind" with 2 left, B "Taub" with 1 left, one entry in the log, notes with the line `Turn:9`. `text()`, clear everything, `restore`: all of it is the same, also both remaining times and `FightLog.round`.
+    - The same with a fight that was loaded in round 6 of the log before.
+    - `Data.save` writes the same as before this step: compare with a fixed text without `Turn:`.
+    - `UiDriver` with `App(..., recovery)`: add a fighter, after `delay(1500)` the file exists. A second `UiDriver` with an empty app shows the question. `clickLast("Wiederherstellen")` shows the fighter. "Verwerfen" deletes the file. "Später (Esc)" keeps it, also after 1.5 seconds.
+    - A damaged file: message, and `recovery-damaged.txt` exists.
+  - Check: `./check.sh`
+  - Commit: "Offer the last fight after a crash"
+
 ## Ideas (not agreed, do not build)
 
-- Bring back a deleted fighter with undo. Today the trash can and Alt+Backspace are final.
-- Damage to somebody with "Konzentration": message "Mira: Konzentration prüfen, SG 10".
-- Remove one condition from several fighters.
-- Save the fight by itself every turn, to restore it after a crash.
-- "Kämpfer- und Gruppenliste leeren" in "Extra Funktionen" asks no question, unlike Alt+Shift+Backspace.
+- Continue a saved fight: "Laden" keeps order, turn and round. Today it starts in round 1 and lists the fighters by group. Uses the lines from step 8.
+- Events for a round, not tied to a fighter: "Runde 5: Die Decke stürzt ein". A message appears when the round begins.
+- Move a fighter up or down in the turn order without changing the initiative, for waiting or ties.
+- Counters on a fighter, such as "Legendäre Aktionen 3/3", refilled at the start of its turn if chosen.
+- Calculate in the number fields: "8+5+3".
+- "Temporäre TP" as another mode of "Aktion".
+- Death saving throws: three marks each for success and failure on a character at 0 HP, clicked by hand.
+- "Infos" follows the turn: the window of the Dungeon Master Manager shows whoever has the turn. Can be switched on.
+- Add a whole saved team in the window for reinforcements (`plans/reinforcements.md`).
 
 ## Risks
 
 - `FightLog` stays the only place that changes HP and conditions: `grep -rnE "(stats|conditions)\.value (=|-=|\+=)" composeApp/src/jvmMain` finds only `FightLog.kt`.
 - The box with messages must not take clicks from the list below it.
+- Two open windows of the app (started twice) write the same recovery file. The last change counts.
 - Shortcuts stop working if the focus is lost. Test one after closing each new window or button.
 
 ## Done when
@@ -263,4 +353,6 @@ Each step compiles, is tested and gets its own commit.
   1. Alt+A, tick a group, one of them "halb", number, Enter. "Rückgängig" in the message.
   2. The crosshair of somebody who does not have the turn: the log names the right one.
   3. "+ Zustand" for one, then for three. Save a condition and use it again after restarting the app.
-  4. Next turn until a condition ends.
+  4. Next turn until a condition ends. Remove a condition from three at once.
+  5. Delete a fighter and a whole group, take both back.
+  6. End the app in the middle of a fight, start it again, "Wiederherstellen": order, turn and conditions are right.
