@@ -20,6 +20,7 @@ import kotlin.uuid.ExperimentalUuidApi
 /** Takes over fights that the Dungeon Master Manager sends. */
 class FightInbox(private val exchange: ExchangeFolder = ExchangeFolder()) {
     private var lastFileName: String? = null
+    private val handledReinforcements = mutableSetOf<String>()
 
     /** Runs until cancelled. Only one Fight Manager at a time receives fights. */
     suspend fun run() {
@@ -33,11 +34,40 @@ class FightInbox(private val exchange: ExchangeFolder = ExchangeFolder()) {
                     // An overlay may have been opened while reading. The fight waits until it is closed.
                     if (received != null && received.fileName != lastFileName && !Overlay.isActive) receive(received)
                 }
+                if (mark != null && !Overlay.isActive) {
+                    val waiting = withContext(Dispatchers.IO) { reportProblems { exchange.waitingReinforcements() } }.orEmpty()
+                    for (received in waiting) {
+                        if (Overlay.isActive) break
+                        if (received.fileName !in handledReinforcements) receiveReinforcements(received)
+                    }
+                }
                 delay(500)
             }
         } finally {
             mark?.close()
         }
+    }
+
+    internal fun receiveReinforcements(received: ReceivedFight) {
+        if (!handledReinforcements.add(received.fileName)) return
+        fun done() {
+            reportProblems { exchange.discardReinforcements(received) }
+        }
+
+        val fight = received.fight.getOrElse { problem ->
+            problem.printStackTrace()
+            done()
+            Notices.show("Die Kämpfer aus dem Dungeon Master Manager konnten nicht gelesen werden", isError = true)
+            bringToFront()
+            return
+        }
+
+        val added = addReinforcements(fight)
+        done()
+        if (added.isNotEmpty()) {
+            Notices.show("Dazugekommen: ${added.joinToString(", ") { it.name.value }}")
+        }
+        bringToFront()
     }
 
     internal fun receive(received: ReceivedFight) {
@@ -126,6 +156,64 @@ private fun groupsOf(fight: Fight): List<Group> {
         members.flatMap { fighters[it.index] }.forEach(group::addFighter)
         group
     }
+}
+
+/** Adds fighters from [fight] to the running fight without replacing anything. */
+@OptIn(ExperimentalUuidApi::class)
+fun addReinforcements(fight: Fight): List<Fighter> {
+    if (GroupManager.campaignPath == null && fight.projectPath != null) {
+        GroupManager.campaignPath = fight.projectPath
+    }
+    val totals = fight.participants.groupingBy { it.entity }.fold(0) { sum, p -> sum + p.count }
+    val added = mutableListOf<Fighter>()
+
+    for (participant in fight.participants) {
+        val sameEntity = GroupManager.fighters.filter { it.entity == participant.entity }
+        val pattern = Regex("^${Regex.escape(participant.name)} (\\d+)$")
+        val highest = sameEntity.mapNotNull { pattern.matchEntire(it.name.value)?.groupValues?.get(1)?.toIntOrNull() }.maxOrNull() ?: 0
+        val firstNumber = maxOf(highest, sameEntity.size) + 1
+        val numbered = firstNumber > 1 || (totals[participant.entity] ?: participant.count) > 1
+        val newFighters = fightersOf(participant, firstNumber, numbered)
+
+        val group = resolveReinforcementGroup(participant, fight, sameEntity)
+        newFighters.forEach { fighter ->
+            group.addFighter(fighter)
+            FightLog.joined(fighter)
+            added += fighter
+        }
+    }
+    return added
+}
+
+@OptIn(ExperimentalUuidApi::class)
+private fun resolveReinforcementGroup(participant: Participant, fight: Fight, sameEntity: List<Fighter>): Group {
+    val teamIndex = participant.team?.takeIf { it in fight.teams.indices }
+    if (teamIndex != null) {
+        val team = fight.teams[teamIndex]
+        val targetName = team.name.ifBlank { "?" }
+        val existing = (listOf(GroupManager.freeGroup.value) + GroupManager.groups).firstOrNull { it.name.value == targetName }
+        if (existing != null) return existing
+        return Group(
+            name = mutableStateOf(targetName),
+            color = mutableStateOf(parseColor(team.color) ?: Color.random())
+        ).also(GroupManager::add)
+    }
+
+    sameEntity.firstOrNull()?.group?.value?.let { return it }
+
+    if (participant.type == "PC") {
+        GroupManager.fighters.firstOrNull { it.isPlayer }?.group?.value?.let { return it }
+        GroupManager.groups.firstOrNull { it.name.value == "Spieler" }?.let { return it }
+        return Group(
+            name = mutableStateOf("Spieler"),
+            color = mutableStateOf(parseColor(participant.color) ?: Color.random())
+        ).also(GroupManager::add)
+    }
+
+    return Group(
+        name = mutableStateOf(participant.name.ifBlank { "?" }),
+        color = mutableStateOf(parseColor(participant.color) ?: Color.random())
+    ).also(GroupManager::add)
 }
 
 private fun fightersOf(participant: Participant, firstNumber: Int, numbered: Boolean): List<Fighter> = List(participant.count) { index ->

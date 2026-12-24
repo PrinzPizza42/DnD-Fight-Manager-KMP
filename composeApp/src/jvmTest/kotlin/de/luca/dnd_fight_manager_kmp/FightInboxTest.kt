@@ -174,4 +174,104 @@ class FightInboxTest {
             GroupManager.groups.map { group -> group.fighters.value.map { it.name.value } }
         )
     }
+
+    @Test
+    fun reinforcementsContinueNumbersAndKeepRunningFightState() {
+        val goblinRef = EntityRef("g", "/p")
+        val miraRef = EntityRef("p", "/p")
+        startFight(
+            Fight(
+                "Kampf",
+                listOf(
+                    Participant(miraRef, "Mira", "PC", "#FF0000", team = 0),
+                    Participant(goblinRef, "Goblin", "Monster", "#00FF00", count = 2, team = 1)
+                ),
+                notes = "Wichtig",
+                projectPath = "/p",
+                teams = listOf(Team("Helden", "#FF0000"), Team("Gegner", "#00FF00"))
+            )
+        )
+        GroupManager.currentRound = 2
+        GroupManager.currentIndex = 1 // Goblin 1 has the turn
+
+        val added = addReinforcements(
+            Fight(
+                "Verstärkung",
+                listOf(Participant(goblinRef, "Goblin", "Monster", "#00FF00", count = 2))
+            )
+        )
+        assertEquals(listOf("Goblin 3", "Goblin 4"), added.map { it.name.value })
+        assertEquals(listOf("Mira", "Goblin 1", "Goblin 2", "Goblin 3", "Goblin 4"), names)
+        assertEquals("Gegner", added[0].group.value.name.value)
+        assertEquals(1, GroupManager.currentIndex)
+        assertEquals(2, GroupManager.currentRound)
+        assertEquals("Wichtig", GroupManager.notepad)
+        assertEquals(listOf(FightEventKind.JOINED, FightEventKind.JOINED), FightLog.entries.map { it.event.kind })
+    }
+
+    @Test
+    fun reinforcementNumberingHandlesDeletionsSingleAndFirstFighter() {
+        val goblinRef = EntityRef("g", null)
+        val wolfRef = EntityRef("w", null)
+        val orkRef = EntityRef("o", null)
+        startFight(
+            Fight(
+                "Kampf",
+                listOf(
+                    Participant(goblinRef, "Goblin", "Monster", null, count = 3),
+                    Participant(wolfRef, "Wolf", "Monster", null, count = 1)
+                )
+            )
+        )
+        val goblin2 = GroupManager.fighters.first { it.name.value == "Goblin 2" }
+        goblin2.group.value.deleteFighter(goblin2)
+
+        val moreGoblins = addReinforcements(Fight("x", listOf(Participant(goblinRef, "Goblin", "Monster", null, count = 1))))
+        assertEquals(listOf("Goblin 4"), moreGoblins.map { it.name.value })
+
+        val secondWolf = addReinforcements(Fight("x", listOf(Participant(wolfRef, "Wolf", "Monster", null, count = 1))))
+        assertEquals(listOf("Wolf 2"), secondWolf.map { it.name.value })
+        assertTrue("Wolf" in names)
+
+        val firstOrk = addReinforcements(Fight("x", listOf(Participant(orkRef, "Ork", "Monster", null, count = 1))))
+        assertEquals(listOf("Ork"), firstOrk.map { it.name.value })
+    }
+
+    @Test
+    fun reinforcementGroupsMatchExistingOrCreateWithColorAndGroupPlayers() {
+        val guardRef = EntityRef("g1", null)
+        val scoutRef = EntityRef("g2", null)
+        val pc1Ref = EntityRef("pc1", null)
+        val pc2Ref = EntityRef("pc2", null)
+
+        val firstGuard = addReinforcements(
+            Fight("x", listOf(Participant(guardRef, "Wache", "NPC", null, team = 0)), teams = listOf(Team("Wachen", "#123456")))
+        ).single()
+        assertEquals("Wachen", firstGuard.group.value.name.value)
+        assertEquals(Color(0xFF123456), firstGuard.group.value.color.value)
+
+        val secondGuard = addReinforcements(
+            Fight("x", listOf(Participant(scoutRef, "Späher", "NPC", null, team = 0)), teams = listOf(Team("Wachen", "#654321")))
+        ).single()
+        assertSame(firstGuard.group.value, secondGuard.group.value)
+
+        val mira = addReinforcements(Fight("x", listOf(Participant(pc1Ref, "Mira", "PC", "#FF0000")))).single()
+        assertEquals("Spieler", mira.group.value.name.value)
+        val liufre = addReinforcements(Fight("x", listOf(Participant(pc2Ref, "Liufre", "PC", "#00FF00")))).single()
+        assertSame(mira.group.value, liufre.group.value)
+    }
+
+    @Test
+    fun receivingSameReinforcementFileTwiceAddsOnlyOnce() {
+        val rf = Fight("x", listOf(Participant(EntityRef("o", null), "Ork", "Monster", null)))
+        exchange.sendReinforcements(rf)
+        val received = exchange.waitingReinforcements().single()
+
+        inbox.receiveReinforcements(received)
+        inbox.receiveReinforcements(received)
+
+        assertEquals(listOf("Ork"), names)
+        assertEquals(listOf("Dazugekommen: Ork"), Notices.all.map { it.text })
+        assertTrue(exchange.waitingReinforcements().isEmpty())
+    }
 }

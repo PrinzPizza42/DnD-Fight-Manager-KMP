@@ -73,7 +73,7 @@ During a fight, a window of the Dungeon Master Manager opens from here. There th
   - Check: `./check.sh InitiativeTest`
   - Commit: "Keep the turn when sorting by initiative"
 
-- [ ] 3. Take over reinforcements
+- [x] 3. Take over reinforcements
   - Change: `FightInbox.kt`: `fun addReinforcements(fight: Fight): List<Fighter>` with the rules for numbers and groups from "Behavior".
     - First number: the larger of the highest number in the names of fighters with the same `entity` that match `<participant.name> <number>` (`Regex.escape`), and how many of that entity there are, plus 1. Numbered if that is above 1 or `count` above 1. Reuse `fightersOf`.
     - A new group first goes to `GroupManager.add`, then it gets its fighters. Compare groups by `uuid.value`.
