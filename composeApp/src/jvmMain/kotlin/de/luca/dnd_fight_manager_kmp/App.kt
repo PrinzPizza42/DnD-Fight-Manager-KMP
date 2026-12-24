@@ -325,6 +325,11 @@ fun extraMenusPopup() {
             showActionOverlay(FightLog.currentFighter)
         }
     }
+    LaunchedEffect(KeyBinds.requestFighters.value) {
+        if(KeyBinds.requestFighters.value && !Overlay.isActive) {
+            scope.launch { dungeonMasterLink.requestFighters() }
+        }
+    }
     LaunchedEffect(KeyBinds.templates.value) { if(KeyBinds.templates.value) showTemplatesPopup.value = true }
     LaunchedEffect(KeyBinds.deleteCurrentFighter.value) {
         if(KeyBinds.deleteCurrentFighter.value) {
@@ -401,6 +406,24 @@ fun extraMenusPopup() {
                             .padding(vertical = 20.dp)
                     )
                     Text(modifier = Modifier.padding(5.dp), text = "Kampf beenden")
+                }
+            }
+            // Add fighters from Dungeon Master Manager
+            DropdownMenuItem(
+                onClick = {
+                    expanded.value = false
+                    scope.launch { dungeonMasterLink.requestFighters() }
+                }
+            ) {
+                Row {
+                    Box(
+                        Modifier
+                            .fillMaxHeight()
+                            .width(15.dp)
+                            .background(Color.White, RoundedCornerShape(4.dp))
+                            .padding(vertical = 20.dp)
+                    )
+                    Text(modifier = Modifier.padding(5.dp), text = "Kämpfer aus DMM hinzufügen")
                 }
             }
             // Copy Fighter

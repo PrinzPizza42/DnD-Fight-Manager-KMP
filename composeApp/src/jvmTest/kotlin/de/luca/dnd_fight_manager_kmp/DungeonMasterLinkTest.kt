@@ -1,6 +1,7 @@
 package de.luca.dnd_fight_manager_kmp
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
 import de.luca.dnd_exchange.*
 import kotlinx.coroutines.*
 import java.io.File
@@ -14,7 +15,12 @@ class DungeonMasterLinkTest {
     private val goblin = Fighter(mutableStateOf("Goblin 2"), entity = EntityRef("7", "/p"))
 
     @BeforeTest
-    fun clear() = Overlay.closeOverlay()
+    fun clear() {
+        GroupManager.deleteEverything()
+        GroupManager.fighters.clear()
+        Overlay.closeOverlay()
+        Notices.clear()
+    }
 
     @AfterTest
     fun tearDown() {
@@ -76,5 +82,29 @@ class DungeonMasterLinkTest {
         File(root, "results").writeText("in the way")
         link.finish(result) { fail("not sent") }
         assertTrue(Overlay.isActive)
+    }
+
+    @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
+    @Test
+    fun requestFightersSendsCampaignPathAndGroupColors() = runBlocking {
+        GroupManager.campaignPath = "/p/kampagne"
+        GroupManager.add(Group(name = mutableStateOf("Gegner"), color = mutableStateOf(Color.Red)))
+        GroupManager.add(Group(name = mutableStateOf("Helden"), color = mutableStateOf(Color(0xFF112233))))
+
+        exchange.markRunning(ExchangeApp.DUNGEON_MASTER_MANAGER)!!.use {
+            link.requestFighters()
+        }
+
+        assertEquals(
+            listOf(
+                FighterRequest(
+                    projectPath = "/p/kampagne",
+                    groups = listOf(Team("Gegner", "#FF0000"), Team("Helden", "#112233")),
+                    kind = WindowKind.REINFORCEMENTS
+                )
+            ),
+            exchange.takeFighterRequests()
+        )
+        assertFalse(Overlay.isActive)
     }
 }

@@ -89,7 +89,7 @@ During a fight, a window of the Dungeon Master Manager opens from here. There th
   - Check: `./check.sh FightInboxTest`
   - Commit: "Let fighters from the Dungeon Master Manager join a fight"
 
-- [ ] 4. Ask for them
+- [x] 4. Ask for them
   - Change: `DungeonMasterLink.kt`: `suspend fun requestFighters()`, like `open`: sends `FighterRequest(campaignPath(), groups)`, colors as `"#%06X".format(color.toArgb() and 0xFFFFFF)`. If the app is not running yet, show the message from "Behavior".
   - Change: menu item below "Kampf beenden" and Alt+D (recipe in `AGENTS.md`). Only if `!Overlay.isActive`. Both with `scope.launch` like `showEntity`.
   - README: one line, and Alt+D in the table.

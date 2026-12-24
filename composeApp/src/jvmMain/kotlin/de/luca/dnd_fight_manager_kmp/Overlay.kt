@@ -539,6 +539,7 @@ object Overlay {
                         "Alt + O" to "Kämpfer nach Initiative sortieren",
                         "Alt + E" to "Infos zum aktuellen Kämpfer (Dungeon Master Manager)",
                         "Alt + K" to "Kampf beenden, Ergebnis an den Dungeon Master Manager",
+                        "Alt + D" to "Kämpfer aus DMM hinzufügen",
                         "Alt + R" to "Verlauf und Rundennotiz",
                         "Alt + Z" to "Letzte Änderung rückgängig machen",
                         "Alt + A" to "Schaden oder Zustand für mehrere",

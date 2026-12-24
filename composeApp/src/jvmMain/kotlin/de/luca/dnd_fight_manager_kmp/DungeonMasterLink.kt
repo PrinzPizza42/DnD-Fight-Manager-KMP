@@ -3,10 +3,13 @@ package de.luca.dnd_fight_manager_kmp
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.toArgb
 import de.luca.dnd_exchange.EntityRequest
 import de.luca.dnd_exchange.ExchangeApp
 import de.luca.dnd_exchange.ExchangeFolder
 import de.luca.dnd_exchange.FightResult
+import de.luca.dnd_exchange.FighterRequest
+import de.luca.dnd_exchange.Team
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -25,6 +28,25 @@ class DungeonMasterLink(private val exchange: ExchangeFolder = ExchangeFolder(),
         // The app that is already starting will find this request too
         if (isSent && isStarting) return
         if (isSent && isOpenOrOpens()) return
+        showMessage(
+            "Der Dungeon Master Manager konnte nicht geöffnet werden",
+            "Öffne ihn einmal selbst. Danach klappt es auch von hier."
+        )
+    }
+
+    /** Asks the Dungeon Master Manager for more fighters to join the running fight. */
+    suspend fun requestFighters() {
+        val groups = GroupManager.groups.map { group ->
+            Team(group.name.value, "#%06X".format(group.color.value.toArgb() and 0xFFFFFF))
+        }
+        val isSent = send { exchange.send(FighterRequest(campaignPath(), groups)) }
+        if (isSent && isStarting) return
+        if (isSent) {
+            val running = withContext(Dispatchers.IO) { runCatching { exchange.isRunning(ExchangeApp.DUNGEON_MASTER_MANAGER) }.getOrDefault(false) }
+            if (running) return
+            Notices.show("Der Dungeon Master Manager wird geöffnet…")
+            if (isOpenOrOpens()) return
+        }
         showMessage(
             "Der Dungeon Master Manager konnte nicht geöffnet werden",
             "Öffne ihn einmal selbst. Danach klappt es auch von hier."
