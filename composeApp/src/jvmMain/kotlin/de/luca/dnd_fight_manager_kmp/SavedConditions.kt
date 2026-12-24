@@ -11,29 +11,10 @@ import kotlinx.coroutines.withContext
 import java.io.IOException
 import java.net.URLDecoder
 import java.net.URLEncoder
-import java.nio.file.AtomicMoveNotSupportedException
 import java.nio.file.Files
 import java.nio.file.Path
-import java.nio.file.StandardCopyOption
 
 data class SavedCondition(val name: String, val turns: Int?)
-
-internal fun writeAtomically(file: Path, text: String) {
-    val parent = file.parent
-    if (parent != null) Files.createDirectories(parent)
-    val temp = Files.createTempFile(parent, file.fileName.toString(), ".tmp")
-    try {
-        Files.writeString(temp, text, Charsets.UTF_8)
-        try {
-            Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
-        } catch (_: AtomicMoveNotSupportedException) {
-            Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING)
-        }
-    } catch (e: Throwable) {
-        runCatching { Files.deleteIfExists(temp) }
-        throw e
-    }
-}
 
 object SavedConditions {
     var all: List<SavedCondition>? by mutableStateOf(null)

@@ -75,7 +75,7 @@ import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalUuidApi::class, ExperimentalSharedTransitionApi::class, ExperimentalFoundationApi::class)
 @Composable
-fun App(title: MutableState<String>) {
+fun App(title: MutableState<String>, recovery: Recovery? = null) {
     val scope = rememberCoroutineScope()
     MaterialTheme { CompositionLocalProvider(LocalAppScope provides scope) {
         LaunchedEffect(currentListName.value) {
@@ -105,7 +105,11 @@ fun App(title: MutableState<String>) {
         }
         LaunchedEffect(Overlay.isActive) { menuFocusRequester.requestFocus() }
         LaunchedEffect(Unit) { SavedConditions.load() }
-        LaunchedEffect(Unit) { FightInbox().run() }
+        LaunchedEffect(Unit) {
+            recovery?.offer()
+            launch { recovery?.run() }
+            FightInbox().run()
+        }
 
         Overlay.activeOverlay.value?.let { overlayContent ->
             Box(

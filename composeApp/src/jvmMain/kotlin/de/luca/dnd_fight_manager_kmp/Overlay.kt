@@ -428,6 +428,32 @@ object Overlay {
         }
     }
 
+    fun showRecoveryOverlay(name: String, round: Int, onRestore: () -> Unit, onDiscard: () -> Unit) {
+        showQuestionOverlay("Der letzte Kampf ist noch da", "$name, Runde $round", {}) {
+            Button(
+                onClick = {
+                    closeOverlay()
+                    onRestore()
+                },
+                modifier = Modifier.padding(5.dp),
+                content = { Text("Wiederherstellen") }
+            )
+            Button(
+                onClick = {
+                    closeOverlay()
+                    onDiscard()
+                },
+                modifier = Modifier.padding(5.dp),
+                content = { Text("Verwerfen") }
+            )
+            Button(
+                onClick = { closeOverlay() },
+                modifier = Modifier.padding(5.dp),
+                content = { Text("Später (Esc)") }
+            )
+        }
+    }
+
     private fun showQuestionOverlay(title: String, text: String, onEscape: () -> Unit, buttons: @Composable () -> Unit) {
         showOverlay({
             Box(

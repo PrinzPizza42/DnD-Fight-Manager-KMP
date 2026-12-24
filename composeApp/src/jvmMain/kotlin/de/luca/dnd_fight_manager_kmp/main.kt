@@ -9,10 +9,11 @@ import kotlin.uuid.ExperimentalUuidApi
 
 @OptIn(ExperimentalUuidApi::class)
 fun main() = application {
+    val recovery = Recovery()
     MaterialTheme {
         remember {
             WindowManager.openNewWindow(
-                content = { App(mainWindowTitle) },
+                content = { App(mainWindowTitle, recovery) },
                 onCloseRequest = { exitApplication() }
             )
             true

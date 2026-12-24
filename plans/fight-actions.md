@@ -301,7 +301,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh`
   - Commit: "Bring back deleted fighters with undo"
 
-- [ ] 8. Continue after a crash
+- [x] 8. Continue after a crash
   - Change: `Data.kt`, without changing the files of "Speichern"
     - `internal fun fightAsText(extraLines: List<String> = emptyList()): String` with the code from `save`, the extra lines directly before `Notepad:`. `save` writes this text.
     - `internal fun parseFight(lines: List<String>): MutableList<Group>` with the code from `load`. `load` calls it.

@@ -63,8 +63,30 @@ import de.luca.dnd_fight_manager_kmp.Overlay.closeOverlay
 import de.luca.dnd_fight_manager_kmp.hotkeys.KeyBinds
 import java.io.IOException
 import java.io.PrintWriter
+import java.io.StringWriter
 import java.net.URLDecoder
 import java.net.URLEncoder
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.StandardCopyOption
+
+internal fun writeAtomically(file: Path, text: String) {
+    val parent = file.parent
+    if (parent != null) Files.createDirectories(parent)
+    val temp = Files.createTempFile(parent, file.fileName.toString(), ".tmp")
+    try {
+        Files.writeString(temp, text, Charsets.UTF_8)
+        try {
+            Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+        } catch (_: AtomicMoveNotSupportedException) {
+            Files.move(temp, file, StandardCopyOption.REPLACE_EXISTING)
+        }
+    } catch (e: Throwable) {
+        runCatching { Files.deleteIfExists(temp) }
+        throw e
+    }
+}
 
 object Data {
     private val userHome = System.getProperty("user.home")
@@ -213,17 +235,8 @@ object Data {
                                     .height(70.dp)
                                     .onClick {
                                         val loadedGroups = load(fileName)
-                                        val freeGroup = loadedGroups[0]
-                                        loadedGroups.remove(freeGroup)
-                                        currentListName.value = fileName.removeSuffix(".txt")
-                                        loadedGroups.isNotEmpty()
-                                        GroupManager.deleteEverything()
-                                        GroupManager.freeGroup.value = freeGroup
-                                        GroupManager.addAll(loadedGroups)
+                                        showLoaded(loadedGroups, fileName.removeSuffix(".txt"))
                                         onClose()
-
-                                        GroupManager.currentIndex = 0
-                                        GroupManager.currentRound = 1
                                     }
                                     .padding(5.dp)
                                     .shadow(shadow, shape = RoundedCornerShape(10.dp))
@@ -275,6 +288,37 @@ object Data {
     }
 
     @OptIn(ExperimentalUuidApi::class)
+    internal fun fightAsText(extraLines: List<String> = emptyList()): String {
+        val writer = StringWriter()
+        PrintWriter(writer).use { out ->
+            // Free Group always first
+            saveGroup(GroupManager.freeGroup.value, out)
+
+            // All other groups
+            GroupManager.groups.forEach { group ->
+                saveGroup(group, out)
+            }
+
+            // Log lines contain no SEPARATOR so older versions ignore them
+            if (FightLog.entries.isNotEmpty()) {
+                out.println("$LOG_START${FightLog.round}")
+                FightLog.entries.forEach { entry ->
+                    out.println(entry.toLogLine())
+                }
+            }
+
+            extraLines.forEach(out::println)
+
+            // Notepad always last
+            out.println(notepadSTART)
+            GroupManager.notepad.lines().forEach { line ->
+                out.println("= $line")
+            }
+        }
+        return writer.toString()
+    }
+
+    @OptIn(ExperimentalUuidApi::class)
     internal fun save(fileName: String): Boolean {
         secureFolders()
 
@@ -282,28 +326,9 @@ object Data {
         val file = folder.resolve(finalName).toFile()
 
         return try {
+            val content = fightAsText()
             file.printWriter().use { out ->
-                // Free Group always first
-                saveGroup(GroupManager.freeGroup.value, out)
-
-                // All other groups
-                GroupManager.groups.forEach { group ->
-                    saveGroup(group, out)
-                }
-
-                // Log lines contain no SEPARATOR so older versions ignore them
-                if (FightLog.entries.isNotEmpty()) {
-                    out.println("$LOG_START${FightLog.round}")
-                    FightLog.entries.forEach { entry ->
-                        out.println(entry.toLogLine())
-                    }
-                }
-
-                // Notepad always last
-                out.println(notepadSTART)
-                GroupManager.notepad.lines().forEach { line ->
-                    out.println("= $line")
-                }
+                out.print(content)
                 if (out.checkError()) throw IOException("Die Datei konnte nicht geschrieben werden")
             }
             println("Erfolgreich gespeichert unter: ${file.absolutePath}")
@@ -352,10 +377,27 @@ object Data {
     }
 
     @OptIn(ExperimentalUuidApi::class)
+    internal fun showLoaded(groups: MutableList<Group>, name: String) {
+        val freeGroup = groups[0]
+        groups.remove(freeGroup)
+        GroupManager.currentListName.value = name
+        GroupManager.deleteEverything()
+        GroupManager.freeGroup.value = freeGroup
+        GroupManager.addAll(groups)
+        GroupManager.currentIndex = 0
+        GroupManager.currentRound = 1
+    }
+
+    @OptIn(ExperimentalUuidApi::class)
     fun load(fileName: String): MutableList<Group> {
         val finalName = if (fileName.endsWith(".txt")) fileName else "$fileName.txt"
         val file = folder.resolve(finalName).toFile()
+        val lines = if (file.exists()) file.readLines() else emptyList()
+        return parseFight(lines)
+    }
 
+    @OptIn(ExperimentalUuidApi::class)
+    internal fun parseFight(lines: List<String>, currentRound: Int = 1): MutableList<Group> {
         val groupList = mutableListOf<Group>()
 
         var currentGroup: Group? = null
@@ -364,70 +406,68 @@ object Data {
         var savedRound: Int? = null
         val loadedEntries = mutableListOf<LogEntry>()
 
-        if (file.exists()) {
-            file.forEachLine { line ->
-                if(inNotepad) {
-                    try {
-                        notepad = if(notepad.isEmpty()) line.subSequence(2, line.length).toString() else "$notepad\n${line.subSequence(2, line.length)}"
-                    } catch (e: IndexOutOfBoundsException) {
-                        e.printStackTrace()
-                        println("Could not read line: $line")
-                    }
+        lines.forEach { line ->
+            if(inNotepad) {
+                try {
+                    notepad = if(notepad.isEmpty()) line.subSequence(2, line.length).toString() else "$notepad\n${line.subSequence(2, line.length)}"
+                } catch (e: IndexOutOfBoundsException) {
+                    e.printStackTrace()
+                    println("Could not read line: $line")
                 }
-                else {
-                    val parts = line.split(SEPARATOR)
-                    when(parts.size) {
-                        // Structure elements
-                        1 -> {
-                            when(parts[0]) {
-                                GROUP_START -> {
-                                    println("\nGroup load ${currentGroup!!.name.value} start")
-                                }
-                                GROUP_END -> {
-                                    if(currentGroup != null) {
-                                        println("Group load ${currentGroup!!.name.value} end\n")
+            }
+            else {
+                val parts = line.split(SEPARATOR)
+                when(parts.size) {
+                    // Structure elements
+                    1 -> {
+                        when(parts[0]) {
+                            GROUP_START -> {
+                                println("\nGroup load ${currentGroup!!.name.value} start")
+                            }
+                            GROUP_END -> {
+                                if(currentGroup != null) {
+                                    println("Group load ${currentGroup!!.name.value} end\n")
 
-                                        groupList.add(currentGroup!!)
-                                        currentGroup = null
-                                    }
-                                    else {
-                                        error("Tried adding currentGroup but it was null, this should not be the case")
-                                    }
+                                    groupList.add(currentGroup!!)
+                                    currentGroup = null
                                 }
-                                notepadSTART -> {
-                                    inNotepad = true
+                                else {
+                                    error("Tried adding currentGroup but it was null, this should not be the case")
                                 }
-                                else -> {
-                                    when {
-                                        parts[0].startsWith(LOG_START) -> {
-                                            savedRound = parts[0].removePrefix(LOG_START).toIntOrNull()
-                                        }
-                                        parts[0].startsWith(LOG_ENTRY_PREFIX) -> {
-                                            logEntryFromLine(parts[0])?.let(loadedEntries::add)
-                                        }
+                            }
+                            notepadSTART -> {
+                                inNotepad = true
+                            }
+                            else -> {
+                                when {
+                                    parts[0].startsWith(LOG_START) -> {
+                                        savedRound = parts[0].removePrefix(LOG_START).toIntOrNull()
+                                    }
+                                    parts[0].startsWith(LOG_ENTRY_PREFIX) -> {
+                                        logEntryFromLine(parts[0])?.let(loadedEntries::add)
                                     }
                                 }
                             }
                         }
+                    }
 
-                        // A group
-                        else -> {
-                            // Group head
-                            if(currentGroup == null) {
-                                val name = parts[0]
-                                val rgba = parts[1].split(COLOR_SEPARATOR)
-                                val color = Color(red = rgba[0].toFloat(), green = rgba[1].toFloat(), blue = rgba[2].toFloat(), alpha = rgba[3].toFloat(), colorSpace = ColorSpaces.Srgb)
+                    // A group
+                    else -> {
+                        // Group head
+                        if(currentGroup == null) {
+                            val name = parts[0]
+                            val rgba = parts[1].split(COLOR_SEPARATOR)
+                            val color = Color(red = rgba[0].toFloat(), green = rgba[1].toFloat(), blue = rgba[2].toFloat(), alpha = rgba[3].toFloat(), colorSpace = ColorSpaces.Srgb)
 
-                                val group = Group(
-                                    name = mutableStateOf(name),
-                                    color = mutableStateOf(color)
-                                )
-                                currentGroup = group
-                            }
-                            // Group body
-                            else {
-                                currentGroup!!.addFighter(getFighterFromLine(line))
-                            }
+                            val group = Group(
+                                name = mutableStateOf(name),
+                                color = mutableStateOf(color)
+                            )
+                            currentGroup = group
+                        }
+                        // Group body
+                        else {
+                            currentGroup!!.addFighter(getFighterFromLine(line))
                         }
                     }
                 }
@@ -435,7 +475,7 @@ object Data {
         }
 
         GroupManager.notepad = notepad
-        if (savedRound != null) FightLog.restore(savedRound!!, loadedEntries) else FightLog.clear()
+        if (savedRound != null) FightLog.restore(savedRound!!, loadedEntries, currentRound) else FightLog.clear()
         println("Loaded ${groupList.size} groups")
         return groupList
     }

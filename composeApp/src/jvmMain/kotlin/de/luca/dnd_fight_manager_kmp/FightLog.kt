@@ -231,9 +231,15 @@ object FightLog {
         roundOffset = 0
     }
 
-    fun restore(savedRound: Int, entries: List<LogEntry>) {
+    fun restore(savedRound: Int, entries: List<LogEntry>, currentRound: Int = 1) {
         _entries.clear()
         _entries.addAll(entries)
-        roundOffset = (savedRound - 1).coerceAtLeast(0)
+        roundOffset = (savedRound - currentRound).coerceAtLeast(0)
+    }
+
+    internal fun rebaseConditions(fighter: Fighter, isTurnOver: Boolean, round: Int) {
+        fighter.conditions.value = fighter.conditions.value.map {
+            conditionFor(it.name, it.lastRound, isTurnOver, round)
+        }
     }
 }
