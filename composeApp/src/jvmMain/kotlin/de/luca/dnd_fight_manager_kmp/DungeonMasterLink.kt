@@ -10,6 +10,7 @@ import de.luca.dnd_exchange.ExchangeFolder
 import de.luca.dnd_exchange.FightResult
 import de.luca.dnd_exchange.FighterRequest
 import de.luca.dnd_exchange.Team
+import de.luca.dnd_exchange.WindowKind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -34,12 +35,14 @@ class DungeonMasterLink(private val exchange: ExchangeFolder = ExchangeFolder(),
         )
     }
 
-    /** Asks the Dungeon Master Manager for more fighters to join the running fight. */
-    suspend fun requestFighters() {
-        val groups = GroupManager.groups.map { group ->
-            Team(group.name.value, "#%06X".format(group.color.value.toArgb() and 0xFFFFFF))
-        }
-        val isSent = send { exchange.send(FighterRequest(campaignPath(), groups)) }
+    /** Asks the Dungeon Master Manager for more fighters or prepared fights. */
+    suspend fun requestFighters(kind: WindowKind = WindowKind.REINFORCEMENTS) {
+        val groups = if (kind == WindowKind.REINFORCEMENTS) {
+            GroupManager.groups.map { group ->
+                Team(group.name.value, "#%06X".format(group.color.value.toArgb() and 0xFFFFFF))
+            }
+        } else emptyList()
+        val isSent = send { exchange.send(FighterRequest(campaignPath(), groups, kind)) }
         if (isSent && isStarting) return
         if (isSent) {
             val running = withContext(Dispatchers.IO) { runCatching { exchange.isRunning(ExchangeApp.DUNGEON_MASTER_MANAGER) }.getOrDefault(false) }

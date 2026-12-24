@@ -60,8 +60,10 @@ import androidx.compose.ui.input.pointer.onPointerEvent
 import androidx.compose.ui.text.input.TextFieldValue
 import de.luca.dnd_exchange.FightEvent
 import de.luca.dnd_exchange.FightEventKind
+import de.luca.dnd_exchange.WindowKind
 import de.luca.dnd_fight_manager_kmp.Overlay.closeOverlay
 import de.luca.dnd_fight_manager_kmp.hotkeys.KeyBinds
+import kotlinx.coroutines.launch
 import java.io.IOException
 import java.io.PrintWriter
 import java.io.StringWriter
@@ -282,6 +284,21 @@ object Data {
                                 )
                             }
                         }
+                    }
+                }
+
+                val scope = LocalAppScope.current
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.Center
+                ) {
+                    Button(
+                        onClick = {
+                            onClose()
+                            scope.launch { dungeonMasterLink.requestFighters(WindowKind.PREPARED_FIGHTS) }
+                        }
+                    ) {
+                        Text("Vorbereitete Kämpfe aus dem Dungeon Master Manager", color = Color.White)
                     }
                 }
             }

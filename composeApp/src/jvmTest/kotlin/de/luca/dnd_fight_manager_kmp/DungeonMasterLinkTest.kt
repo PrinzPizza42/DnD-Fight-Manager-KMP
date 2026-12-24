@@ -2,6 +2,7 @@ package de.luca.dnd_fight_manager_kmp
 
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
 import de.luca.dnd_exchange.*
 import kotlinx.coroutines.*
 import java.io.File
@@ -106,5 +107,35 @@ class DungeonMasterLinkTest {
             exchange.takeFighterRequests()
         )
         assertFalse(Overlay.isActive)
+    }
+
+    @Test
+    fun preparedFightsRequestSendsCampaignPathOrNull() = runBlocking {
+        exchange.markRunning(ExchangeApp.DUNGEON_MASTER_MANAGER)!!.use {
+            GroupManager.campaignPath = "/p/kampagne"
+            link.requestFighters(WindowKind.PREPARED_FIGHTS)
+            delay(5)
+            GroupManager.campaignPath = null
+            link.requestFighters(WindowKind.PREPARED_FIGHTS)
+        }
+        assertEquals(
+            listOf(
+                FighterRequest("/p/kampagne", emptyList(), WindowKind.PREPARED_FIGHTS),
+                FighterRequest(null, emptyList(), WindowKind.PREPARED_FIGHTS)
+            ),
+            exchange.takeFighterRequests()
+        )
+    }
+
+    @Test
+    fun loadOverlayShowsPreparedFightsButtonWithoutAnyFiles() {
+        val folder = File(System.getProperty("user.home"), "DnD-Fight-Manager-KMP")
+        folder.listFiles { f -> f.isFile && f.name.endsWith(".txt") }?.forEach { it.delete() }
+
+        UiDriver.run(content = { App(mutableStateOf("x")) }) {
+            press(Key.L, alt = true)
+            waitForText("Keine Dateien gefunden.")
+            waitForText("Vorbereitete Kämpfe aus dem Dungeon Master Manager")
+        }
     }
 }

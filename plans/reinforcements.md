@@ -97,7 +97,7 @@ During a fight, a window of the Dungeon Master Manager opens from here. There th
   - Check: `./check.sh`
   - Commit: "Ask the Dungeon Master Manager for more fighters"
 
-- [ ] 5. Prepared fights in "Laden"
+- [x] 5. Prepared fights in "Laden"
   - Change: `DungeonMasterLink.kt`: `requestFighters` gets the parameter `kind`. Change: `Data.paintLoadOverlay`: the button below the list, always visible, also without files. Close the overlay first, because fights only arrive while none is open. Use `LocalAppScope.current`.
   - Test: `DungeonMasterLinkTest`: `PREPARED_FIGHTS` arrives with the campaign, null without one. `UiDriver`: Alt+L shows the button without any files.
   - Check: `./check.sh`
