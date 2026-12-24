@@ -127,4 +127,12 @@ class CombatTest {
         goblin.stats.value = goblin.stats.value.damage(7)
         assertEquals(7, other.stats.value.hp)
     }
+
+    @Test
+    fun hpChangeTracksTotalHitPointsAndIgnoresMissingOrArmorOnly() {
+        assertEquals(-3, hpChange(CombatStats(maxHp = 20, hp = 10, tempHp = 4), CombatStats(maxHp = 20, hp = 10, tempHp = 1)))
+        assertEquals(5, hpChange(CombatStats(maxHp = 20, hp = 10), CombatStats(maxHp = 20, hp = 15)))
+        assertEquals(0, hpChange(CombatStats(), CombatStats(maxHp = 20, hp = 20)))
+        assertEquals(0, hpChange(CombatStats(14, 20, 10), CombatStats(17, 20, 10)))
+    }
 }

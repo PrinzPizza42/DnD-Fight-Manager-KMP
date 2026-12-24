@@ -1,5 +1,7 @@
 package de.luca.dnd_fight_manager_kmp
 
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -43,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -58,6 +61,7 @@ import de.luca.dnd_fight_manager_kmp.Overlay.closeOverlay
 import de.luca.dnd_fight_manager_kmp.hotkeys.KeyBinds
 import de.luca.dnd_fight_manager_kmp.hotkeys.KeyBinds.menuFocusRequester
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 /**
@@ -85,6 +89,12 @@ fun CombatStats.heal(amount: Int): CombatStats {
     return copy(hp = (current + amount).coerceAtMost(maxOf(maxHp ?: Int.MAX_VALUE, current)))
 }
 
+internal fun hpChange(old: CombatStats, new: CombatStats): Int {
+    val oldHp = old.hp ?: return 0
+    val newHp = new.hp ?: return 0
+    return (newHp + new.tempHp) - (oldHp + old.tempHp)
+}
+
 private val CONDITIONS = listOf(
     "Betäubt", "Bewusstlos", "Bezaubert", "Blind", "Erschöpft", "Festgesetzt", "Gelähmt", "Gepackt", "Kampfunfähig",
     "Konzentration", "Liegend", "Taub", "Unsichtbar", "Verängstigt", "Vergiftet", "Versteinert"
@@ -95,6 +105,8 @@ val LocalAppScope = staticCompositionLocalOf<CoroutineScope> { error("No scope")
 
 private val HURT = Color(0xFFB26A00)
 private val DOWN = Color(0xFFB00020)
+private val FLASH_RED = Color(0xFFFF8A80)
+private val FLASH_GREEN = Color(0xFFA5D6A7)
 
 /** Hit points, armor class and conditions below the name of a fighter. */
 @OptIn(ExperimentalLayoutApi::class)
@@ -102,6 +114,22 @@ private val DOWN = Color(0xFFB00020)
 fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
     val stats = fighter.stats.value
     val hp = stats.hp
+    var previous by remember { mutableStateOf(stats) }
+    val flash = remember { Animatable(0f) }
+    var flashColor by remember { mutableStateOf(Color.White) }
+
+    LaunchedEffect(stats) {
+        val diff = hpChange(previous, stats)
+        previous = stats
+        if(diff != 0) {
+            flashColor = if(diff < 0) FLASH_RED else FLASH_GREEN
+            flash.snapTo(1f)
+            delay(150)
+            flash.animateTo(0f, tween(800))
+        } else if(flash.value > 0f) {
+            flash.animateTo(0f, tween(300))
+        }
+    }
 
     Row(
         Modifier.fillMaxWidth().padding(start = 5.dp, end = 5.dp, top = 5.dp),
@@ -115,10 +143,12 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
         smallButton(
             label,
             color = when {
+                flash.value > 0f -> Color.Black
                 hp == 0 -> DOWN
                 hp != null && stats.maxHp != null && hp * 2 <= stats.maxHp!! -> HURT
                 else -> Color.Black
-            }
+            },
+            background = lerp(Color.White, flashColor, flash.value)
         ) { showStatsOverlay(fighter) }
 
         if(fighter.entity != null) {
@@ -213,12 +243,18 @@ private fun sourceButton(target: Fighter, source: Fighter?, onChange: (Fighter?)
 }
 
 @Composable
-private fun smallButton(text: String, modifier: Modifier = Modifier, color: Color = Color.Black, onClick: () -> Unit) {
+private fun smallButton(
+    text: String,
+    modifier: Modifier = Modifier,
+    color: Color = Color.Black,
+    background: Color = Color.White,
+    onClick: () -> Unit
+) {
     OutlinedButton(
         onClick,
         modifier.height(28.dp),
         colors = ButtonDefaults.outlinedButtonColors(
-            containerColor = Color.White,
+            containerColor = background,
             contentColor = color
         ),
         contentPadding = PaddingValues(horizontal = 10.dp)

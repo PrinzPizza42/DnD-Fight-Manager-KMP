@@ -118,7 +118,7 @@ If an "Aktion" with several targets also makes somebody fall, it is one message:
 
 Each step compiles, is tested and gets its own commit.
 
-- [ ] 1. HP flash, and a helper for UI tests
+- [x] 1. HP flash, and a helper for UI tests
   - Move `plans/UiDriver.kt.txt` to `composeApp/src/jvmTest/kotlin/de/luca/dnd_fight_manager_kmp/UiDriver.kt` (`git mv`). It is finished and tested with this version of Compose. Do not replace it by the one from the other app, which does not compile here.
   - Add to the recipe "Tests" in `AGENTS.md`: "Screens: `UiDriver` clicks by label and types, example `ActionTest`. `SHOTS=<folder> ./check.sh <TestClass>` saves the screenshots."
   - Change: `Combat.kt`

@@ -49,7 +49,7 @@ Code is in `composeApp/src/jvmMain/kotlin/de/luca/dnd_fight_manager_kmp/`, tests
 - **New saved value:** the save format is text separated by `;;`. Only append at the end of a line, encode free text with `URLEncoder`, and write nothing if the value is unused. Lines without it must look like before and still load. Examples: `Fighter.toString`, `Data.getFighterFromLine`, `CombatTest`.
 - **Removing fighters:** use `Group.deleteFighter`, which keeps the turn at the right fighter.
 - **Countdowns:** calculate them from the current round like `Condition.remaining`, so going back a turn restores them.
-- **Tests:** `GroupManager` and `Overlay` are global. Reset them before and after each test like `CombatTest.clear`.
+- **Tests:** `GroupManager` and `Overlay` are global. Reset them before and after each test like `CombatTest.clear`. Screens: `UiDriver` clicks by label and types, example `ActionTest`. `SHOTS=<folder> ./check.sh <TestClass>` saves the screenshots.
 
 ## Report when done
 
