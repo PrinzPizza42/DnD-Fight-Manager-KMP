@@ -136,4 +136,14 @@ class CombatTest {
         assertEquals(0, hpChange(CombatStats(), CombatStats(maxHp = 20, hp = 20)))
         assertEquals(0, hpChange(CombatStats(14, 20, 10), CombatStats(17, 20, 10)))
     }
+
+    @Test
+    fun sumOfAddsNumbersCapsAt9999AndHandlesEdgeCases() {
+        assertEquals(16, sumOf("8+5+3"))
+        assertEquals(8, sumOf("8+"))
+        assertNull(sumOf("+"))
+        assertNull(sumOf(""))
+        assertEquals(9999, sumOf("9999+9999"))
+        assertEquals(9999, sumOf("9".repeat(20)))
+    }
 }

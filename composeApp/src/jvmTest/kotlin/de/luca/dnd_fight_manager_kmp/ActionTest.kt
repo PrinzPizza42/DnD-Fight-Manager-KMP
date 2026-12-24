@@ -282,4 +282,16 @@ class ActionTest {
             waitFor("new fighter") { GroupManager.fighters.size == 1 }
         }
     }
+
+    @Test
+    fun sumInFighterListAppliesTotalDamage() {
+        val ork = fighter("Ork", hp = 20, maxHp = 20)
+        UiDriver.run(content = { App(mutableStateOf("x")) }) {
+            click("Zahl")
+            type("8+5")
+            press(Key.Enter)
+            waitForText("TP 7/20")
+            assertEquals(7, ork.stats.value.hp)
+        }
+    }
 }

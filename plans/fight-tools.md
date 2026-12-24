@@ -47,7 +47,7 @@ Small tools for the table: type sums as damage, give temporary HP to several fig
 
 ## Steps
 
-- [ ] 1. Sums
+- [x] 1. Sums
   - Change: `Combat.kt`: `internal fun sumOf(text: String): Int?`: null without any digit. `amountField` accepts digits and "+", max. 20 characters. Use it in `combatLine` and `ActionOverlay.kt` instead of `toIntOrNull`. The field in `combatLine` stays 50 dp wide, the one in "Aktion" is 130 dp.
   - Test: `CombatTest`: "8+5+3" 16, "8+" 8, "+" null, "" null, "9999+9999" 9999, twenty times "9" 9999 without an exception. `ActionTest`, `UiDriver`: "8+5" and Enter in the list: 13 damage.
   - Check: `./check.sh CombatTest ActionTest`

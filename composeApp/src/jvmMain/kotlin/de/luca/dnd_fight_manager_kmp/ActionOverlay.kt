@@ -187,7 +187,7 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
             showTargetError = true
             return
         }
-        val number = amount.toIntOrNull()
+        val number = sumOf(amount)
         if (number == null) {
             amountFocus.requestFocus()
             return
@@ -352,6 +352,8 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 if (activeMode != ActionMode.CONDITION) {
+                    val parsed = sumOf(amount)
+                    val suffix = if ("+" in amount && parsed != null) " ($parsed)" else ""
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -361,13 +363,14 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
                             onValueChange = { amount = it },
                             focusRequester = amountFocus,
                             onEnter = ::submitAmount,
-                            onEscape = Overlay::closeOverlay
+                            onEscape = Overlay::closeOverlay,
+                            width = 130.dp
                         )
                         Button(
                             onClick = ::submitAmount,
                             colors = ButtonDefaults.buttonColors(contentColor = Color.White)
                         ) {
-                            Text(if (activeMode == ActionMode.DAMAGE) "Schaden zufügen" else "TP heilen")
+                            Text((if (activeMode == ActionMode.DAMAGE) "Schaden zufügen" else "TP heilen") + suffix)
                         }
                     }
                 } else {

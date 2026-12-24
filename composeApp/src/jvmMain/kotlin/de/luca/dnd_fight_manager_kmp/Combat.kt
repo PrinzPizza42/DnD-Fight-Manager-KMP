@@ -96,6 +96,17 @@ internal fun hpChange(old: CombatStats, new: CombatStats): Int {
     return (newHp + new.tempHp) - (oldHp + old.tempHp)
 }
 
+internal fun sumOf(text: String): Int? {
+    val parts = text.split("+").filter { it.isNotEmpty() && it.all(Char::isDigit) }
+    if (parts.isEmpty()) return null
+    var total = 0
+    for (part in parts) {
+        val value = part.toIntOrNull() ?: 9999
+        total = (total + value).coerceAtMost(9999)
+    }
+    return total
+}
+
 internal val CONDITIONS = listOf(
     "Betäubt", "Bewusstlos", "Bezaubert", "Blind", "Erschöpft", "Festgesetzt", "Gelähmt", "Gepackt", "Kampfunfähig",
     "Konzentration", "Liegend", "Taub", "Unsichtbar", "Verängstigt", "Vergiftet", "Versteinert"
@@ -164,7 +175,7 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
             val source = (chosen ?: Source(FightLog.currentFighter)).fighter
             val amountFocus = remember { FocusRequester() }
             fun use(kind: FightEventKind, change: (CombatStats, Int) -> CombatStats) {
-                val number = amount.toIntOrNull()
+                val number = sumOf(amount)
                 if(number == null) {
                     // Shows where the number belongs
                     amountFocus.requestFocus()
@@ -271,14 +282,15 @@ internal fun amountField(
     onValueChange: (String) -> Unit,
     focusRequester: FocusRequester,
     onEnter: () -> Unit,
-    onEscape: () -> Unit = { menuFocusRequester.requestFocus() }
+    onEscape: () -> Unit = { menuFocusRequester.requestFocus() },
+    width: Dp = 50.dp
 ) {
     BasicTextField(
         value = value,
-        onValueChange = { text -> onValueChange(text.filter { it.isDigit() }.take(4)) },
+        onValueChange = { text -> onValueChange(text.filter { it.isDigit() || it == '+' }.take(20)) },
         singleLine = true,
         modifier = Modifier
-            .size(50.dp, 28.dp)
+            .size(width, 28.dp)
             .focusRequester(focusRequester)
             .background(Color.White, RoundedCornerShape(5.dp))
             .border(1.dp, Color.Gray, RoundedCornerShape(5.dp))
