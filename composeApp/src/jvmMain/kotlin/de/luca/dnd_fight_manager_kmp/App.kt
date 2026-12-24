@@ -314,6 +314,11 @@ fun extraMenusPopup() {
     LaunchedEffect(KeyBinds.endFight.value) { if(KeyBinds.endFight.value) showEndFightOverlay(scope) }
     LaunchedEffect(KeyBinds.fightLog.value) { if(KeyBinds.fightLog.value) showFightLogOverlay() }
     LaunchedEffect(KeyBinds.undo.value) { if(KeyBinds.undo.value) undoWithNotice() }
+    LaunchedEffect(KeyBinds.action.value) {
+        if(KeyBinds.action.value && !Overlay.isActive && GroupManager.fighters.isNotEmpty()) {
+            showActionOverlay(FightLog.currentFighter)
+        }
+    }
     LaunchedEffect(KeyBinds.templates.value) { if(KeyBinds.templates.value) showTemplatesPopup.value = true }
     LaunchedEffect(KeyBinds.deleteCurrentFighter.value) {
         if(KeyBinds.deleteCurrentFighter.value) {

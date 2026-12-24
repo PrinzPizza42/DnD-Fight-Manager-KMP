@@ -486,6 +486,7 @@ object Overlay {
                         "Alt + K" to "Kampf beenden, Ergebnis an den Dungeon Master Manager",
                         "Alt + R" to "Verlauf und Rundennotiz",
                         "Alt + Z" to "Letzte Änderung rückgängig machen",
+                        "Alt + A" to "Schaden oder Zustand für mehrere",
                         "Alt + S" to "Speichern Menü",
                         "Alt + L" to "Laden Menü",
                         "Alt + N" to "Notizen öffnen",

@@ -196,7 +196,7 @@ Each step compiles, is tested and gets its own commit.
   - Check: `./check.sh NoticeTest FightLogTest`
   - Commit: "Show messages for undo, falling and saving"
 
-- [ ] 4. Window for damage and healing
+- [x] 4. Window for damage and healing
   - New: `ActionOverlay.kt`
     ```kotlin
     enum class ActionMode(val label: String) { DAMAGE("Schaden"), HEAL("Heilen"), CONDITION("Zustand") }

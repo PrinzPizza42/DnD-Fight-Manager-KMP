@@ -30,6 +30,7 @@ A Desktop application built with **Kotlin Multiplatform** and **Compose Multipla
 | **Alt + K** | End the fight and send the result to the Dungeon Master Manager |
 | **Alt + R** | Open fight log and add round note |
 | **Alt + Z** | Undo last change |
+| **Alt + A** | Apply damage, healing, or condition to several fighters |
 | **Alt + S** | Save menu |
 | **Alt + L** | Load menu |
 | **Alt + N** | Open notepad |

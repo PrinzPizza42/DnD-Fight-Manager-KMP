@@ -54,6 +54,7 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import de.luca.dnd_exchange.CombatStats
 import de.luca.dnd_exchange.FightEventKind
@@ -180,7 +181,7 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
             amountField(amount, { amount = it }, amountFocus, onEnter = { use(FightEventKind.DAMAGE, CombatStats::damage) })
             smallButton("Schaden") { use(FightEventKind.DAMAGE, CombatStats::damage) }
             smallButton("Heilen") { use(FightEventKind.HEALING, CombatStats::heal) }
-            if(amount.isNotEmpty()) sourceButton(fighter, source) { chosen = Source(it) }
+            if(amount.isNotEmpty()) sourceButton(source) { chosen = Source(it) }
         }
 
         FlowRow(
@@ -221,7 +222,7 @@ private fun conditionChip(name: String, remaining: Int?, onRemove: () -> Unit) {
 private class Source(val fighter: Fighter?)
 
 @Composable
-private fun sourceButton(target: Fighter, source: Fighter?, onChange: (Fighter?) -> Unit) {
+internal fun sourceButton(source: Fighter?, onChange: (Fighter?) -> Unit) {
     var expanded by remember { mutableStateOf(false) }
     val label = if(source != null) "von ${source.name.value}" else "von niemandem"
     Box {
@@ -246,7 +247,7 @@ private fun sourceButton(target: Fighter, source: Fighter?, onChange: (Fighter?)
 }
 
 @Composable
-private fun smallButton(
+internal fun smallButton(
     text: String,
     modifier: Modifier = Modifier,
     color: Color = Color.Black,
@@ -265,7 +266,13 @@ private fun smallButton(
 }
 
 @Composable
-private fun amountField(value: String, onValueChange: (String) -> Unit, focusRequester: FocusRequester, onEnter: () -> Unit) {
+internal fun amountField(
+    value: String,
+    onValueChange: (String) -> Unit,
+    focusRequester: FocusRequester,
+    onEnter: () -> Unit,
+    onEscape: () -> Unit = { menuFocusRequester.requestFocus() }
+) {
     BasicTextField(
         value = value,
         onValueChange = { text -> onValueChange(text.filter { it.isDigit() }.take(4)) },
@@ -278,7 +285,7 @@ private fun amountField(value: String, onValueChange: (String) -> Unit, focusReq
             .onPreviewKeyEvent { event ->
                 when(event.key) {
                     Key.Enter, Key.NumPadEnter -> { if(event.type == KeyEventType.KeyDown) onEnter(); true }
-                    Key.Escape -> { if(event.type == KeyEventType.KeyDown) menuFocusRequester.requestFocus(); true }
+                    Key.Escape -> { if(event.type == KeyEventType.KeyDown) onEscape(); true }
                     else -> false
                 }
             },
@@ -290,10 +297,10 @@ private fun amountField(value: String, onValueChange: (String) -> Unit, focusReq
 }
 
 @Composable
-internal fun combatOverlay(title: String, content: @Composable ColumnScope.() -> Unit) {
+internal fun combatOverlay(title: String, width: Dp = 520.dp, content: @Composable ColumnScope.() -> Unit) {
     Column(
         Modifier
-            .width(520.dp)
+            .width(width)
             .background(Color.White, RoundedCornerShape(10.dp))
             .padding(20.dp)
             .focusRequester(menuFocusRequester)
@@ -363,7 +370,7 @@ private fun showConditionOverlay(fighter: Fighter) = Overlay.showOverlay({
 
     combatOverlay("Zustand für ${fighter.name.value}") {
         optionalNumberField(turns, { turns = it }, "Dauer in eigenen Zügen (leer = unbegrenzt)", Modifier.fillMaxWidth()) {}
-        sourceButton(fighter, source) { chosen = Source(it) }
+        sourceButton(source) { chosen = Source(it) }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
             CONDITIONS.forEach { name -> smallButton(name) { add(name) } }
         }

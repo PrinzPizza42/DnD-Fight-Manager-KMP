@@ -59,4 +59,85 @@ class ActionTest {
             assertEquals(0xFFFFFFFF.toInt(), colorAt(sample))
         }
     }
+
+    @Test
+    fun shareCalculatesFullHalfAndDouble() {
+        assertEquals(13, Share.FULL.of(13))
+        assertEquals(6, Share.HALF.of(13))
+        assertEquals(26, Share.DOUBLE.of(13))
+        assertEquals(0, Share.HALF.of(1))
+    }
+
+    @Test
+    fun applyAmountHandlesSharesSkipsNoHpAndUndoesTogether() {
+        val mira = fighter("Mira", hp = 23)
+        val a = fighter("A", hp = 20)
+        val b = fighter("B", hp = 20)
+        val c = fighter("C", hp = null)
+
+        applyAmount(ActionMode.DAMAGE, mira, 13, listOf(a to Share.FULL, b to Share.HALF, c to Share.FULL))
+        assertEquals(listOf(7, 14, null), listOf(a.stats.value.hp, b.stats.value.hp, c.stats.value.hp))
+        assertEquals(listOf("Mira → 2 Kämpfer: 6–13 Schaden"), Notices.all.map { it.text })
+
+        FightLog.undo()
+        assertEquals(listOf(20, 20, null), listOf(a.stats.value.hp, b.stats.value.hp, c.stats.value.hp))
+
+        Notices.clear()
+        applyAmount(ActionMode.DAMAGE, mira, 5, listOf(a to Share.FULL))
+        assertEquals(15, a.stats.value.hp)
+        assertTrue(Notices.all.isEmpty())
+
+        applyAmount(ActionMode.HEAL, mira, 5, listOf(a to Share.DOUBLE))
+        assertEquals(20, a.stats.value.hp)
+    }
+
+    @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
+    @Test
+    fun actionOverlayAppliesDamageToGroupWithHalfShare() {
+        val goblins = Group(mutableStateOf("Goblins"))
+        GroupManager.add(goblins)
+        val mira = fighter("Mira", hp = 20)
+        val g1 = fighter("Goblin 1", hp = 7, group = goblins)
+        val g2 = fighter("Goblin 2", hp = 7, group = goblins)
+
+        UiDriver.run(content = { App(mutableStateOf("x")) }) {
+            press(Key.A, alt = true)
+            clickLast("Goblins")
+            waitForText("Ziele (2)")
+            clickLast("voll")
+            screenshot("action-3-fighters")
+            type("7")
+            press(Key.Enter)
+            waitFor("overlay closed") { !Overlay.isActive }
+            assertEquals(listOf(20, 0, 4), listOf(mira.stats.value.hp, g1.stats.value.hp, g2.stats.value.hp))
+        }
+    }
+
+    @Test
+    fun actionOverlayRequiresAtLeastOneTarget() {
+        fighter("Mira", hp = 20)
+        UiDriver.run(content = { App(mutableStateOf("x")) }) {
+            press(Key.A, alt = true)
+            waitForText("Ziele (0)")
+            press(Key.Enter)
+            waitForText("Wähle mindestens ein Ziel")
+            assertTrue(Overlay.isActive)
+        }
+    }
+
+    @OptIn(kotlin.uuid.ExperimentalUuidApi::class)
+    @Test
+    fun actionOverlayWithManyFightersAndGroupsKeepsApplyButtonVisible() {
+        val groups = (1..6).map { i -> Group(mutableStateOf("Gruppe $i")).also(GroupManager::add) }
+        repeat(20) { i ->
+            fighter("Kämpfer ${i + 1}", hp = 20, group = groups[i % groups.size])
+        }
+        UiDriver.run(content = { App(mutableStateOf("x")) }) {
+            press(Key.A, alt = true)
+            waitForText("Schaden zufügen")
+            screenshot("action-20-fighters")
+            val bounds = boundsOf("Schaden zufügen")
+            assertTrue(bounds.bottom <= 563f && bounds.right <= 784f, "Apply button out of bounds: $bounds")
+        }
+    }
 }

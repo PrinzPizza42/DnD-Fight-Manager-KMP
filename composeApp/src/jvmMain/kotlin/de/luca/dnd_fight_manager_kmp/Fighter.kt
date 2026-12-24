@@ -24,6 +24,7 @@ import androidx.compose.material.Text
 import androidx.compose.material.TextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.GpsFixed
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
@@ -138,6 +139,10 @@ data class Fighter(
                         }
                     }
                     Text("${index + 1}", modifier = Modifier.width(35.dp), textAlign = TextAlign.Center)
+                    IconButton(
+                        onClick = { showActionOverlay(this@Fighter) },
+                        content = { Icon(imageVector = Icons.Default.GpsFixed, contentDescription = "Aktion") }
+                    )
                     var nameState by remember { mutableStateOf(TextFieldValue(name.value)) }
                     textField(nameState, { newName -> nameState = newName; name.value = newName.text }, modifier = Modifier.width(200.dp), focusAllOnSelect = true)
                     var infoState by remember { mutableStateOf(TextFieldValue(extraInfo.value)) }
