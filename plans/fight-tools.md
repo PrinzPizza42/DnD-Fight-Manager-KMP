@@ -23,7 +23,7 @@ Small tools for the table: type sums as damage, give temporary HP to several fig
 
 **Death saving throws**: for fighters at 0 HP without "Bei 0 TP besiegt: Zug überspringen", so for characters. Two rows of three small boxes in the line of the fighter: "Rettung ○○○" in green and "○○○" in red. A click on a box fills up to there, a click on the last filled one empties it. With three filled the word "stabil" or "tot" is shown. Nothing else happens by itself. Above 0 HP they disappear and are empty again. Undo of that healing brings them back.
 
-**Events** (step 5, only after the user has said yes): a line in the notes that begins with "Runde 5:" is an event. When round 5 begins, a message shows "Runde 5: Die Decke stürzt ein" until it is closed.
+**Events**: a line in the notes that begins with "Runde 5:" is an event. When round 5 begins, a message shows "Runde 5: Die Decke stürzt ein" until it is closed.
 - Before the fight: write the line into "Notizen für den Fight Manager" in the Dungeon Master Manager. They arrive in the notes here, and prepared fights keep them.
 - During the fight: write it into the notes (Alt+N).
 - "Runde 5" may be followed by spaces and must be at the beginning of a line; upper and lower case do not matter. Several for one round: one message, one line each. Round 1 is shown on nothing.
@@ -78,7 +78,7 @@ Small tools for the table: type sums as damage, give temporary HP to several fig
   - Check: `./check.sh`
   - Commit: "Mark death saving throws"
 
-- [ ] 5. Events. **Ask the user first whether he wants this step.**
+- [ ] 5. Events.
   - New: `internal fun eventsOf(notes: String, round: Int): List<String>`. `Notice` gets `isSticky`: stays until closed, but not red.
   - Call it in `advanceTurn` if `currentRound` has grown, and at the arrow for the next round in `currentRoundManagement`.
   - Below the notes: "Tipp: Eine Zeile \"Runde 5: ...\" erinnert dich in dieser Runde." in gray.
