@@ -146,4 +146,44 @@ class CombatTest {
         assertEquals(9999, sumOf("9999+9999"))
         assertEquals(9999, sumOf("9".repeat(20)))
     }
+
+    @Test
+    fun deathSavesPersistResetOnHealingRestoreOnUndoAndHideForMonsters() {
+        val hero = fighter("Mira", hp = 0, skip = false)
+        hero.stats.value = CombatStats(maxHp = 20, hp = 0)
+        hero.deathSaves.value = DeathSaves(successes = 2, failures = 1)
+
+        val loaded = Data.getFighterFromLine(hero.toString())
+        assertEquals(DeathSaves(2, 1), loaded.deathSaves.value)
+        assertEquals(DeathSaves(), hero.copy().deathSaves.value)
+
+        FightLog.changeStats(hero, FightEventKind.HEALING, 5, hero.stats.value.heal(5))
+        assertEquals(5, hero.stats.value.hp)
+        assertEquals(DeathSaves(), hero.deathSaves.value)
+
+        FightLog.undo()
+        assertEquals(0, hero.stats.value.hp)
+        assertEquals(DeathSaves(2, 1), hero.deathSaves.value)
+
+        // Monster with skipWhenDown shows no death saves in UI
+        clear()
+        fighter("Goblin", hp = 0, skip = true)
+        UiDriver.run(content = { App(mutableStateOf("x")) }) {
+            assertFalse(isShown("Rettung 1"))
+        }
+
+        // Character at 0 HP shows death saves, clicking Rettung 3 toggles "stabil"
+        clear()
+        val pc = fighter("Mira", hp = 0, skip = false)
+        pc.stats.value = CombatStats(maxHp = 20, hp = 0)
+        UiDriver.run(content = { App(mutableStateOf("x")) }) {
+            click("Rettung 3")
+            waitForText("stabil")
+            assertEquals(3, pc.deathSaves.value.successes)
+
+            click("Rettung 3")
+            waitFor("stabil gone") { !isShown("stabil") }
+            assertEquals(2, pc.deathSaves.value.successes)
+        }
+    }
 }

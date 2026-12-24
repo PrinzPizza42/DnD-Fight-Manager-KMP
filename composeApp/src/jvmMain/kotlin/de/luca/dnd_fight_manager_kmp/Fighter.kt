@@ -52,6 +52,8 @@ import java.net.URLEncoder
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
+data class DeathSaves(val successes: Int = 0, val failures: Int = 0)
+
 data class Fighter(
     var name: MutableState<String> = mutableStateOf("Name"),
     var extraInfo: MutableState<String> = mutableStateOf("Info"),
@@ -65,7 +67,8 @@ data class Fighter(
     val skipWhenDown: MutableState<Boolean> = mutableStateOf(false),
     /** Such as "PC", "NPC" or "Monster". Null for fighters that were created here. */
     val entityType: String? = null,
-    val counters: MutableState<List<Counter>> = mutableStateOf(emptyList())
+    val counters: MutableState<List<Counter>> = mutableStateOf(emptyList()),
+    val deathSaves: MutableState<DeathSaves> = mutableStateOf(DeathSaves())
 ) {
     val isPlayer: Boolean get() = entityType == "PC"
     val isDefeated: Boolean get() = skipWhenDown.value && stats.value.hp == 0
@@ -230,12 +233,21 @@ data class Fighter(
             if(remaining != null && remaining <= 0) null
             else "${URLEncoder.encode(condition.name, Charsets.UTF_8)}:${remaining ?: ""}"
         }
-        if(stats == CombatStats() && conditions.isEmpty() && !skipWhenDown.value && counters.value.isEmpty()) return null
+        val hasDeathSaves = deathSaves.value.successes > 0 || deathSaves.value.failures > 0
+        if(stats == CombatStats() && conditions.isEmpty() && !skipWhenDown.value && counters.value.isEmpty() && !hasDeathSaves) return null
         val values = listOf(stats.armorClass ?: "", stats.maxHp ?: "", stats.hp ?: "", stats.tempHp, skipWhenDown.value)
         val result = mutableListOf(values.joinToString(","), conditions.joinToString(","))
-        if(counters.value.isNotEmpty()) result += countersToText(counters.value)
+        if(counters.value.isNotEmpty() || hasDeathSaves) result += countersToText(counters.value)
+        if(hasDeathSaves) result += "${deathSaves.value.successes},${deathSaves.value.failures}"
         return result
     }
+}
+
+fun deathSavesFromText(text: String?): DeathSaves {
+    val parts = text.orEmpty().split(",")
+    val successes = parts.getOrNull(0)?.toIntOrNull()?.coerceIn(0, 3) ?: 0
+    val failures = parts.getOrNull(1)?.toIntOrNull()?.coerceIn(0, 3) ?: 0
+    return DeathSaves(successes, failures)
 }
 
 // Encoded, so names of folders cannot contain a separator

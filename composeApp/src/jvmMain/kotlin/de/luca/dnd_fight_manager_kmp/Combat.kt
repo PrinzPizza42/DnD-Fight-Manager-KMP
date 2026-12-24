@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -53,6 +54,8 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -201,6 +204,9 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
             horizontalArrangement = Arrangement.spacedBy(5.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
+            if(hp == 0 && !fighter.skipWhenDown.value) {
+                deathSavesRow(fighter.deathSaves.value) { fighter.deathSaves.value = it }
+            }
             fighter.conditions.value.forEach { condition ->
                 val remaining = condition.remaining(isTurnOver)
                 // Shown as over for one round, so nobody misses it
@@ -215,6 +221,54 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
             }
             smallButton("+ Zustand") { showActionOverlay(FightLog.currentFighter, ActionMode.CONDITION, listOf(fighter)) }
         }
+    }
+}
+
+@Composable
+private fun deathSavesRow(saves: DeathSaves, onChange: (DeathSaves) -> Unit) {
+    val green = Color(0xFF2E7D32)
+    val red = Color(0xFFC62828)
+    Row(
+        Modifier
+            .height(28.dp)
+            .background(Color.White, RoundedCornerShape(5.dp))
+            .border(1.dp, Color.Gray, RoundedCornerShape(5.dp))
+            .padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        Text("Rettung", color = Color.Black, maxLines = 1)
+        for (i in 1..3) {
+            val filled = i <= saves.successes
+            Box(
+                Modifier
+                    .size(16.dp)
+                    .semantics { contentDescription = "Rettung $i" }
+                    .background(if (filled) green else Color.White, CircleShape)
+                    .border(1.5.dp, green, CircleShape)
+                    .clickable {
+                        val next = if (saves.successes == i) i - 1 else i
+                        onChange(saves.copy(successes = next))
+                    }
+            )
+        }
+        Box(Modifier.width(4.dp))
+        for (i in 1..3) {
+            val filled = i <= saves.failures
+            Box(
+                Modifier
+                    .size(16.dp)
+                    .semantics { contentDescription = "Fehlschlag $i" }
+                    .background(if (filled) red else Color.White, CircleShape)
+                    .border(1.5.dp, red, CircleShape)
+                    .clickable {
+                        val next = if (saves.failures == i) i - 1 else i
+                        onChange(saves.copy(failures = next))
+                    }
+            )
+        }
+        if (saves.successes == 3) Text("stabil", color = green, maxLines = 1)
+        if (saves.failures == 3) Text("tot", color = red, maxLines = 1)
     }
 }
 

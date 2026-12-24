@@ -57,7 +57,9 @@ object FightLog {
 
     fun changeStats(fighter: Fighter, kind: FightEventKind, amount: Int?, new: CombatStats, source: Fighter? = null) {
         val old = fighter.stats.value
+        val oldSaves = fighter.deathSaves.value
         fighter.stats.value = new
+        if (new.hp != 0 && oldSaves != DeathSaves()) fighter.deathSaves.value = DeathSaves()
         if (amount == 0 || old.hp == null || new.hp == null) return
         if (kind == FightEventKind.HP_SET && old.hp == new.hp) return
 
@@ -77,6 +79,7 @@ object FightLog {
                             tempHp = old.tempHp,
                             maxHp = if (kind == FightEventKind.HP_SET) old.maxHp else current.maxHp
                         )
+                        fighter.deathSaves.value = oldSaves
                     }
                 },
                 action = actionNumber()

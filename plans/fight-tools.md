@@ -70,7 +70,7 @@ Small tools for the table: type sums as damage, give temporary HP to several fig
   - Check: `./check.sh CounterTest CombatTest FightInboxTest`
   - Commit: "Count anything on a fighter"
 
-- [ ] 4. Death saving throws
+- [x] 4. Death saving throws
   - Change: `Fighter`: `val deathSaves: MutableState<DeathSaves>`, `data class DeathSaves(val successes: Int = 0, val failures: Int = 0)`. Field 10 (`parts[9]`): `2,1`, only if not 0,0; then field 9 is written too, empty if necessary.
   - `FightLog.changeStats`: if the new HP are not 0, reset them. Undo restores the old ones. `copy()` starts without.
   - Each box has a `contentDescription` "Rettung 1" to "Rettung 3" and "Fehlschlag 1" to "Fehlschlag 3".
