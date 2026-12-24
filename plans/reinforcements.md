@@ -103,7 +103,7 @@ During a fight, a window of the Dungeon Master Manager opens from here. There th
   - Check: `./check.sh`
   - Commit: "Open prepared fights from the load window"
 
-- [ ] 6. Infos follow the turn
+- [x] 6. Infos follow the turn
   - Change: `DungeonMasterLink.kt`: `var isFollowing by mutableStateOf(false)`, `suspend fun toggleFollowing()`, `suspend fun follow(fighter: Fighter?)`.
     - Switching on: like `open`, with `START` and whoever has the turn. If that one has no entity, the first fighter with one. Nobody has one: message "Hier ist niemand aus dem Dungeon Master Manager dabei" and it stays off. If the app cannot be opened, it stays off.
     - `follow` sends `UPDATE` only if the entity differs from the last one sent, and only if the other app `isRunning`. It never starts it. Failures only go to the console, because this happens every turn.
@@ -120,5 +120,5 @@ During a fight, a window of the Dungeon Master Manager opens from here. There th
 
 ## Done when
 
-- [ ] `./check.sh` passes in both repos, both on `reinforcements`
+- [x] `./check.sh` passes in both repos, both on `reinforcements`
 - [ ] Click through by the user, after the other plan is finished: in round 2, Alt+D, choose 2 goblins and a character, "Hinzufügen". Set their initiative and sort: the turn stays. Once with the other app closed. Then "Laden" with a prepared fight, and Alt+I for a few turns: the focus stays here.

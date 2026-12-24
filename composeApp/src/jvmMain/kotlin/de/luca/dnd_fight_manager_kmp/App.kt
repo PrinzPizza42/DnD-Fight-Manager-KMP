@@ -71,6 +71,7 @@ import de.luca.dnd_fight_manager_kmp.GroupManager.currentListName
 import de.luca.dnd_fight_manager_kmp.GroupManager.currentRound
 import de.luca.dnd_fight_manager_kmp.hotkeys.KeyBinds
 import de.luca.dnd_fight_manager_kmp.hotkeys.KeyBinds.menuFocusRequester
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalUuidApi::class, ExperimentalSharedTransitionApi::class, ExperimentalFoundationApi::class)
@@ -97,6 +98,12 @@ fun App(title: MutableState<String>, recovery: Recovery? = null) {
                 fightersList(Modifier.weight(1f))
                 LaunchedEffect(KeyBinds.showEntity.value) {
                     if(KeyBinds.showEntity.value) GroupManager.fighters.getOrNull(currentIndex)?.let { scope.launch { dungeonMasterLink.open(it) } }
+                }
+                LaunchedEffect(FightLog.currentFighter?.id, dungeonMasterLink.isFollowing) {
+                    if(dungeonMasterLink.isFollowing) {
+                        delay(300)
+                        dungeonMasterLink.follow(FightLog.currentFighter)
+                    }
                 }
 
                 bottomBar()
@@ -330,6 +337,11 @@ fun extraMenusPopup() {
             scope.launch { dungeonMasterLink.requestFighters() }
         }
     }
+    LaunchedEffect(KeyBinds.followInfos.value) {
+        if(KeyBinds.followInfos.value && !Overlay.isActive) {
+            scope.launch { dungeonMasterLink.toggleFollowing() }
+        }
+    }
     LaunchedEffect(KeyBinds.templates.value) { if(KeyBinds.templates.value) showTemplatesPopup.value = true }
     LaunchedEffect(KeyBinds.deleteCurrentFighter.value) {
         if(KeyBinds.deleteCurrentFighter.value) {
@@ -424,6 +436,27 @@ fun extraMenusPopup() {
                             .padding(vertical = 20.dp)
                     )
                     Text(modifier = Modifier.padding(5.dp), text = "Kämpfer aus DMM hinzufügen")
+                }
+            }
+            // Infos follow the turn
+            DropdownMenuItem(
+                onClick = {
+                    expanded.value = false
+                    scope.launch { dungeonMasterLink.toggleFollowing() }
+                }
+            ) {
+                Row {
+                    Box(
+                        Modifier
+                            .fillMaxHeight()
+                            .width(15.dp)
+                            .background(Color.White, RoundedCornerShape(4.dp))
+                            .padding(vertical = 20.dp)
+                    )
+                    Text(
+                        modifier = Modifier.padding(5.dp),
+                        text = if (dungeonMasterLink.isFollowing) "Infos folgen dem Zug ✓" else "Infos folgen dem Zug"
+                    )
                 }
             }
             // Copy Fighter

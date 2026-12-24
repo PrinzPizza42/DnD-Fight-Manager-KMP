@@ -138,4 +138,47 @@ class DungeonMasterLinkTest {
             waitForText("Vorbereitete Kämpfe aus dem Dungeon Master Manager")
         }
     }
+
+    @Test
+    fun followSendsStartThenUpdateOnlyWhenEntityChangesAndAppIsRunning() = runBlocking {
+        val g1 = Fighter(mutableStateOf("Goblin 1"), entity = EntityRef("g", "/p")).also(GroupManager.freeGroup.value::addFighter)
+        val g2 = Fighter(mutableStateOf("Goblin 2"), entity = EntityRef("g", "/p")).also(GroupManager.freeGroup.value::addFighter)
+        val ork = Fighter(mutableStateOf("Ork"), entity = EntityRef("o", "/p")).also(GroupManager.freeGroup.value::addFighter)
+        val local = Fighter(mutableStateOf("Ohne Entity")).also(GroupManager.freeGroup.value::addFighter)
+
+        exchange.markRunning(ExchangeApp.DUNGEON_MASTER_MANAGER)!!.use {
+            link.toggleFollowing()
+            assertTrue(link.isFollowing)
+            delay(5)
+            // Same entity (second goblin) -> nothing sent
+            link.follow(g2)
+            // Fighter without entity -> nothing sent
+            link.follow(local)
+            // Different entity -> UPDATE sent
+            link.follow(ork)
+            assertEquals(
+                listOf(
+                    EntityRequest(EntityRef("g", "/p"), "Goblin 1", FollowMode.START),
+                    EntityRequest(EntityRef("o", "/p"), "Ork", FollowMode.UPDATE)
+                ),
+                exchange.takeEntityRequests()
+            )
+
+            // Switch off -> nothing sent
+            link.toggleFollowing()
+            assertFalse(link.isFollowing)
+            link.follow(g1)
+            assertEquals(emptyList(), exchange.takeEntityRequests())
+
+            // Switch back on
+            link.toggleFollowing()
+            assertTrue(link.isFollowing)
+            exchange.takeEntityRequests()
+        }
+
+        // Other app closed -> nothing sent and does not start it
+        link.follow(ork)
+        assertEquals(emptyList(), exchange.takeEntityRequests())
+        assertFalse(Overlay.isActive)
+    }
 }

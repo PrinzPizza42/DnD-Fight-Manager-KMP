@@ -4,11 +4,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.toArgb
+import de.luca.dnd_exchange.EntityRef
 import de.luca.dnd_exchange.EntityRequest
 import de.luca.dnd_exchange.ExchangeApp
 import de.luca.dnd_exchange.ExchangeFolder
 import de.luca.dnd_exchange.FightResult
 import de.luca.dnd_exchange.FighterRequest
+import de.luca.dnd_exchange.FollowMode
 import de.luca.dnd_exchange.Team
 import de.luca.dnd_exchange.WindowKind
 import kotlinx.coroutines.Dispatchers
@@ -21,6 +23,11 @@ class DungeonMasterLink(private val exchange: ExchangeFolder = ExchangeFolder(),
     /** True while the other app starts, which takes a few seconds. */
     var isStarting by mutableStateOf(false)
         private set
+
+    var isFollowing by mutableStateOf(false)
+        private set
+
+    private var lastFollowedEntity: EntityRef? = null
 
     /** Shows the entity of [fighter]. Does nothing for fighters that were created here. */
     suspend fun open(fighter: Fighter) {
@@ -54,6 +61,51 @@ class DungeonMasterLink(private val exchange: ExchangeFolder = ExchangeFolder(),
             "Der Dungeon Master Manager konnte nicht geöffnet werden",
             "Öffne ihn einmal selbst. Danach klappt es auch von hier."
         )
+    }
+
+    /** Switches following the current fighter in the Dungeon Master Manager on or off. */
+    suspend fun toggleFollowing() {
+        if (isFollowing) {
+            isFollowing = false
+            lastFollowedEntity = null
+            Notices.show("Infos folgen dem Zug nicht mehr")
+            return
+        }
+        val initial = FightLog.currentFighter?.takeIf { it.entity != null }
+            ?: GroupManager.fighters.firstOrNull { it.entity != null }
+        if (initial == null) {
+            Notices.show("Hier ist niemand aus dem Dungeon Master Manager dabei")
+            return
+        }
+        val entity = initial.entity!!
+        val isSent = send { exchange.send(EntityRequest(entity, initial.name.value, FollowMode.START)) }
+        if (isSent && (isStarting || isOpenOrOpens())) {
+            isFollowing = true
+            lastFollowedEntity = entity
+            Notices.show("Infos folgen dem Zug")
+            return
+        }
+        showMessage(
+            "Der Dungeon Master Manager konnte nicht geöffnet werden",
+            "Öffne ihn einmal selbst. Danach klappt es auch von hier."
+        )
+    }
+
+    /** Updates the following window if it is active and the entity changed. Never starts the other app. */
+    suspend fun follow(fighter: Fighter?) {
+        if (!isFollowing) return
+        val entity = fighter?.entity ?: return
+        if (entity == lastFollowedEntity) return
+        try {
+            val sent = withContext(Dispatchers.IO) {
+                if (!exchange.isRunning(ExchangeApp.DUNGEON_MASTER_MANAGER)) return@withContext false
+                exchange.send(EntityRequest(entity, fighter.name.value, FollowMode.UPDATE))
+                true
+            }
+            if (sent) lastFollowedEntity = entity
+        } catch (e: IOException) {
+            println("Could not update followed entity: $e")
+        }
     }
 
     /** Calls [onSent] as soon as [result] is safely stored, even if the other app cannot be opened. */
