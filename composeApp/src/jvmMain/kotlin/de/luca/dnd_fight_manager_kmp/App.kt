@@ -58,7 +58,13 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
@@ -678,8 +684,39 @@ fun notepadPopUp(showNotepadPopup: MutableState<Boolean>) {
     }
 }
 
+internal fun markEvents(text: AnnotatedString, currentRound: Int): AnnotatedString = buildAnnotatedString {
+    append(text)
+    val raw = text.text
+    var start = 0
+    while (start <= raw.length) {
+        val nl = raw.indexOf('\n', start)
+        val end = if (nl < 0) raw.length else nl
+        val lineEnd = if (end > start && raw[end - 1] == '\r') end - 1 else end
+        val event = eventIn(raw.substring(start, lineEnd))
+        if (event != null) {
+            val upcoming = event.first > currentRound
+            addStyle(
+                SpanStyle(
+                    background = if (upcoming) Color(0xFFD1C4E9) else Color(0xFFE0E0E0),
+                    color = if (upcoming) Color.Black else Color.DarkGray
+                ),
+                start,
+                lineEnd
+            )
+        }
+        if (nl < 0) break
+        start = nl + 1
+    }
+}
+
 @Composable
 private fun notepadContent() {
+    val round = currentRound
+    val eventHighlighting = remember(round) {
+        VisualTransformation { text ->
+            TransformedText(markEvents(text, round), OffsetMapping.Identity)
+        }
+    }
     Column(Modifier.fillMaxSize()) {
         OutlinedTextField(
             value = GroupManager.notepad,
@@ -702,7 +739,8 @@ private fun notepadContent() {
                         false
                     }
                 },
-            singleLine = false
+            singleLine = false,
+            visualTransformation = eventHighlighting
         )
         Text(
             "Tipp: Eine Zeile \"Runde 5: ...\" erinnert dich in dieser Runde.",

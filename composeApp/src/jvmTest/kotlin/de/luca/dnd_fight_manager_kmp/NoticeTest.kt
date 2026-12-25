@@ -1,7 +1,9 @@
 package de.luca.dnd_fight_manager_kmp
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.text.AnnotatedString
 import de.luca.dnd_exchange.CombatStats
 import kotlin.test.*
 
@@ -158,5 +160,27 @@ class NoticeTest {
         Notices.show("m1")
         Notices.show("m2")
         assertEquals(listOf("E", "m1", "m2"), Notices.all.map { it.text })
+    }
+
+    @Test
+    fun markEventsHighlightsUpcomingAndPastRecognisedLines() {
+        val text = "Runde 5: A\nRunde5: B\nRunde 1: C\nrunde 2 : D\nRunde 7:"
+        val marked = markEvents(AnnotatedString(text), currentRound = 3)
+
+        assertEquals(text, marked.text)
+        assertEquals(2, marked.spanStyles.size)
+
+        val first = marked.spanStyles[0]
+        assertEquals(0, first.start)
+        assertEquals(10, first.end)
+        assertEquals(Color(0xFFD1C4E9), first.item.background)
+        assertEquals(Color.Black, first.item.color)
+
+        val fourthStart = text.indexOf("runde 2 : D")
+        val second = marked.spanStyles[1]
+        assertEquals(fourthStart, second.start)
+        assertEquals(fourthStart + "runde 2 : D".length, second.end)
+        assertEquals(Color(0xFFE0E0E0), second.item.background)
+        assertEquals(Color.DarkGray, second.item.color)
     }
 }

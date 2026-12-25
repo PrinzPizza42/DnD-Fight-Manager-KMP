@@ -75,12 +75,22 @@ fun showFallen(fallen: List<Fighter>) {
     Notices.show(text, action = FightLog.undoable?.action)
 }
 
+private val EVENT_LINE = Regex("""^runde\s+(\d+)\s*:\s*(.+)$""", RegexOption.IGNORE_CASE)
+
+internal fun eventIn(line: String): Pair<Int, String>? {
+    val match = EVENT_LINE.matchEntire(line) ?: return null
+    val round = match.groupValues[1].toIntOrNull() ?: return null
+    if (round < 2) return null
+    val text = match.groupValues[2].trim()
+    if (text.isEmpty()) return null
+    return round to text
+}
+
 internal fun eventsOf(notes: String, round: Int): List<String> {
     if (round <= 1) return emptyList()
-    val pattern = Regex("""^runde\s+$round\s*:\s*(.+)$""", RegexOption.IGNORE_CASE)
     return notes.lines().mapNotNull { line ->
-        val text = pattern.matchEntire(line)?.groupValues?.get(1)?.trim()
-        if (text.isNullOrEmpty()) null else "Runde $round: $text"
+        val (eventRound, text) = eventIn(line) ?: return@mapNotNull null
+        if (eventRound == round) "Runde $round: $text" else null
     }
 }
 
