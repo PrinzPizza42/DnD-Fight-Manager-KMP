@@ -47,7 +47,7 @@ Fighters are prepared before the fight without taking part. During the fight the
 
 ## Steps
 
-- [ ] 1. The exchange format, in both repos
+- [x] 1. The exchange format, in both repos
   - Change: `Exchange.kt`: `data class Team(val name: String, val color: String?, val isWaiting: Boolean = false)`, documented with "Waiting teams do not fight yet". Key `team.<i>.isWaiting`, only written if true.
   - `const val FORMAT_VERSION = 2` is the newest version that can be read. New: `private const val BASE_VERSION = 1`. `Fight.toProperties` writes `FORMAT_VERSION` if a team is waiting, otherwise `BASE_VERSION`. **All other places that write `formatVersion` use `BASE_VERSION`** (`FightResult.toProperties` and both `send` functions for requests).
   - Copy the file to `../Dungeon-Master-Manager/shared/src/commonMain/kotlin/de/luca/dnd_exchange/Exchange.kt`. There, first create the branch `waiting-list` from `master`. If that repo has changes to tracked files other than deleted plans, stop and ask. Commit there too, with the same message.
@@ -55,7 +55,7 @@ Fighters are prepared before the fight without taking part. During the fight the
   - Check: `./check.sh ExchangeTest`, then `./check.sh`, in both repos
   - Commit: "Mark teams that join later in the exchange"
 
-- [ ] 2. The list
+- [x] 2. The list
   - New: `WaitingList.kt`:
     ```kotlin
     data class WaitingGroup(val name: String, val color: Color, val fighters: List<Fighter>)
@@ -82,7 +82,7 @@ Fighters are prepared before the fight without taking part. During the fight the
   - Check: `./check.sh WaitingListTest FightLogTest`, then `./check.sh`
   - Commit: "Keep fighters waiting outside of the fight"
 
-- [ ] 3. Saving
+- [x] 3. Saving
   - Change: `Data.kt`: in `fightAsText`, before `extraLines`, one line per waiting fighter: `W,<name of the group>,<#RRGGBB>,<Fighter.toString()>`, the first and last part with `URLEncoder`. No line contains `;;`, so older versions ignore them (tested). Nothing is written if nobody waits.
   - `internal fun readWaiting(lines: List<String>): List<WaitingGroup>`: only before the notes, like `readOrder`. Unreadable lines are skipped with a message on the console.
   - `restoreFromLines`: fill `WaitingList` **after** `showLoaded`, which calls `deleteEverything`. Do not do it in `parseFight`. In the part for `!fromStart`: `FightLog.rebaseConditions(fighter, isTurnOver = true, round = GroupManager.currentRound)` for each of them. `true` is right, because `Fighter.toString` also treats someone outside of the list as "turn is over".
@@ -91,7 +91,7 @@ Fighters are prepared before the fight without taking part. During the fight the
   - Check: `./check.sh WaitingListTest RecoveryTest FightInboxTest`, then `./check.sh`
   - Commit: "Save waiting fighters"
 
-- [ ] 4. Take them over from the Dungeon Master Manager
+- [x] 4. Take them over from the Dungeon Master Manager
   - Change: `FightInbox.kt`, `groupsOf`: give numbers to participants of teams that fight first, then to those that wait, each in their order. Keep the result indexed by the original position, because the groups look it up there.
   - Waiting teams become `WaitingGroup`s and never a `Group`: `Group.addFighter` would put them into the fight. `startFight` adds them after `deleteEverything`.
   - `addReinforcements`: `highest` and `sameEntity.size` for the numbers also count waiting fighters of the same entity. The group is still chosen only from the fight.
@@ -100,7 +100,7 @@ Fighters are prepared before the fight without taking part. During the fight the
   - Check: `./check.sh FightInboxTest EndFightTest`, then `./check.sh`
   - Commit: "Take over waiting teams"
 
-- [ ] 5. The window
+- [x] 5. The window
   - Change: `WaitingList.kt`: `fun showWaitingListOverlay()` with `combatOverlay("Warteliste")`. The list scrolls with `heightIn(max = 340.dp)` and a scrollbar. "Aus dem Kampf auf die Warteliste" is a menu like in `sourceButton`, disabled without fighters.
   - Initiative: `textFieldInt` with a width of 60 dp, like in `Fighter.paintListElement`, with `remember(fighter.id)` for its state, so it stays at the right fighter when others leave the list. In front of it the text "Init.". The name takes the remaining width and is cut off with "…".
   - Menu item and Alt+W (recipe in `AGENTS.md`), only if `!Overlay.isActive`. Search `App.kt` for `requestFighters` to find all places.
@@ -110,7 +110,7 @@ Fighters are prepared before the fight without taking part. During the fight the
   - Check: `./check.sh WaitingListTest`, then `./check.sh`
   - Commit: "Bring in fighters from the waiting list"
 
-- [ ] 6. Open it from the message of a round event
+- [x] 6. Open it from the message of a round event
   - Change: `Notices.kt`, `showRoundEvents`: if `WaitingList.count > 0`, pass `button = NoticeButton("Warteliste", closes = false, onClick = ::showWaitingListOverlay)`. `NoticeButton` comes from `plans/condition-effects.md`, step 2. If it is missing, stop: the branch started from the wrong place.
   - Test: `NoticeTest`: notes "Runde 2: Wachen kommen", someone waits, `advanceTurn` into round 2: the message has the button. Nobody waits: no button. `UiDriver`: a click opens the list, and the message is still there.
   - Check: `./check.sh NoticeTest`, then `./check.sh`
@@ -122,5 +122,5 @@ Fighters are prepared before the fight without taking part. During the fight the
 
 ## Done when
 
-- [ ] `./check.sh` passes in both repos, both on `waiting-list`
+- [x] `./check.sh` passes in both repos, both on `waiting-list`
 - [ ] Click through by the user, after the other plan is finished: prepare a fight with a waiting team, start it, open the list from a round event, enter initiative, bring in one and then all, sort, send one away, undo, save, "Fortsetzen".
