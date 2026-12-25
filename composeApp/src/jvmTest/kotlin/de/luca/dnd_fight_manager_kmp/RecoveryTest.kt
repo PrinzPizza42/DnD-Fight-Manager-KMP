@@ -1,6 +1,7 @@
 package de.luca.dnd_fight_manager_kmp
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.key.Key
 import de.luca.dnd_exchange.CombatStats
 import de.luca.dnd_exchange.FightEventKind
@@ -37,6 +38,7 @@ class RecoveryTest {
         GroupManager.currentRound = 1
         GroupManager.currentListName.value = "encounter_1"
         GroupManager.notepad = ""
+        WaitingList.clear()
         Overlay.closeOverlay()
         FightLog.clear()
         Notices.clear()
@@ -244,5 +246,69 @@ class RecoveryTest {
             waitFor("restored") { GroupManager.currentRound == 3 && GroupManager.currentIndex == 1 }
             assertEquals(listOf("Mira", "Goblin 2"), GroupManager.fighters.map { it.name.value })
         }
+    }
+
+    @Test
+    fun waitingFightersSaveRestoreAndStayCompatible() {
+        val active1 = Fighter(mutableStateOf("A"), stats = mutableStateOf(CombatStats(maxHp = 20, hp = 20))).also(GroupManager.freeGroup.value::addFighter)
+        val active2 = Fighter(mutableStateOf("B"), stats = mutableStateOf(CombatStats(maxHp = 20, hp = 20))).also(GroupManager.freeGroup.value::addFighter)
+        GroupManager.fighters.clear()
+        GroupManager.fighters.addAll(listOf(active2, active1))
+        GroupManager.currentRound = 3
+        GroupManager.currentIndex = 1
+        GroupManager.notepad = "Notiz\nW,x"
+
+        val w1 = Fighter(
+            mutableStateOf("Hexe"),
+            initiative = mutableStateOf(14),
+            stats = mutableStateOf(CombatStats(13, 30, 18, 2)),
+            conditions = mutableStateOf(listOf(conditionFor("Blind", 2, isTurnOver = true, round = 3)))
+        )
+        val w2 = Fighter(
+            mutableStateOf("Rabe"),
+            stats = mutableStateOf(CombatStats(12, 5, 5))
+        )
+        val color1 = Color(0xFF3B82F6)
+        val color2 = Color(0xFFEF4444)
+        WaitingList.add("Von; Hexe,", color1, listOf(w1))
+        WaitingList.add("Tiere", color2, listOf(w2))
+
+        val saved = assertNotNull(recovery.text())
+        val waitingLines = saved.lines().filter { it.startsWith("W,") }
+        assertEquals(2, waitingLines.size)
+        assertTrue(waitingLines.none { Data.SEPARATOR in it })
+
+        clear()
+        recovery.restore(saved.lines())
+
+        assertEquals(listOf("B", "A"), GroupManager.fighters.map { it.name.value })
+        assertEquals("Notiz\nW,x", GroupManager.notepad)
+        assertEquals(2, WaitingList.groups.size)
+        assertEquals("Von; Hexe," to color1, WaitingList.groups[0].name to WaitingList.groups[0].color)
+        assertEquals("Tiere" to color2, WaitingList.groups[1].name to WaitingList.groups[1].color)
+
+        val restoredW1 = WaitingList.groups[0].fighters.single()
+        assertEquals("Hexe", restoredW1.name.value)
+        assertEquals(14, restoredW1.initiative.value)
+        assertEquals(CombatStats(13, 30, 18, 2), restoredW1.stats.value)
+        assertEquals(2, restoredW1.conditions.value.single().remaining(isTurnOver = true, round = 3))
+
+        val restoredW2 = WaitingList.groups[1].fighters.single()
+        assertEquals("Rabe", restoredW2.name.value)
+        assertEquals(CombatStats(12, 5, 5), restoredW2.stats.value)
+
+        // Damaged waiting line is skipped while the rest loads
+        val withDamaged = saved.lines().toMutableList().apply {
+            add(indexOfFirst { it.startsWith("W,") }, "W,kaputt")
+        }
+        clear()
+        recovery.restore(withDamaged)
+        assertEquals(2, WaitingList.count)
+        assertEquals(listOf("B", "A"), GroupManager.fighters.map { it.name.value })
+
+        // Fight with only waiting fighters is not empty
+        clear()
+        WaitingList.add("Wachen", color1, listOf(Fighter(mutableStateOf("Wache"))))
+        assertNotNull(recovery.text())
     }
 }

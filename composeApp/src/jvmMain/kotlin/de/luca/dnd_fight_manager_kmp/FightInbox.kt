@@ -88,7 +88,7 @@ class FightInbox(private val exchange: ExchangeFolder = ExchangeFolder()) {
             return
         }
 
-        if (GroupManager.fighters.isEmpty() && GroupManager.groups.isEmpty() && GroupManager.notepad.isBlank()) {
+        if (GroupManager.fighters.isEmpty() && GroupManager.groups.isEmpty() && WaitingList.count == 0 && GroupManager.notepad.isBlank()) {
             startFight(fight)
             done()
         } else {

@@ -15,7 +15,7 @@ import java.nio.file.StandardCopyOption
 class Recovery(private val file: Path = Data.globalSettingsFolder.resolve("recovery.txt")) {
 
     internal fun text(): String? {
-        if (GroupManager.fighters.isEmpty() && GroupManager.groups.isEmpty() && GroupManager.notepad.isBlank()) {
+        if (GroupManager.fighters.isEmpty() && GroupManager.groups.isEmpty() && WaitingList.count == 0 && GroupManager.notepad.isBlank()) {
             return null
         }
         return Data.fightAsText(Data.turnAndOrderLines())

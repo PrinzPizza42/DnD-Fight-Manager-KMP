@@ -49,6 +49,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.colorspace.ColorSpaces
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -104,6 +105,7 @@ object Data {
     private const val notepadSTART = "Notepad:"
     private const val LOG_START = "Log:"
     private const val LOG_ENTRY_PREFIX = "L,"
+    private const val WAITING_ENTRY_PREFIX = "W,"
 
     @OptIn(ExperimentalFoundationApi::class)
     @Composable
@@ -343,6 +345,16 @@ object Data {
                 }
             }
 
+            // Waiting lines contain no SEPARATOR so older versions ignore them
+            WaitingList.groups.forEach { group ->
+                val encodedName = URLEncoder.encode(group.name, Charsets.UTF_8)
+                val colorHex = "#%06X".format(group.color.toArgb() and 0xFFFFFF)
+                group.fighters.forEach { fighter ->
+                    val encodedFighter = URLEncoder.encode(fighter.toString(), Charsets.UTF_8)
+                    out.println("$WAITING_ENTRY_PREFIX$encodedName,$colorHex,$encodedFighter")
+                }
+            }
+
             extraLines.forEach(out::println)
 
             // Notepad always last
@@ -390,6 +402,33 @@ object Data {
         return raw.split(",").map { it.toIntOrNull() ?: return null }
     }
 
+    internal fun readWaiting(lines: List<String>): List<WaitingGroup> {
+        val header = lines.takeWhile { it != notepadSTART }
+        val result = mutableListOf<WaitingGroup>()
+        for (line in header) {
+            if (!line.startsWith(WAITING_ENTRY_PREFIX)) continue
+            try {
+                val parts = line.removePrefix(WAITING_ENTRY_PREFIX).split(",")
+                if (parts.size != 3) error("Expected 3 parts")
+                val groupName = URLDecoder.decode(parts[0], Charsets.UTF_8)
+                val hex = parts[1].removePrefix("#")
+                if (!parts[1].startsWith("#") || hex.length != 6) error("Invalid color: ${parts[1]}")
+                val color = Color(0xFF000000.toInt() or hex.toInt(16))
+                val fighterLine = URLDecoder.decode(parts[2], Charsets.UTF_8)
+                val fighter = getFighterFromLine(fighterLine)
+                val existingIndex = result.indexOfFirst { it.name == groupName && it.color == color }
+                if (existingIndex >= 0) {
+                    result[existingIndex] = result[existingIndex].copy(fighters = result[existingIndex].fighters + fighter)
+                } else {
+                    result += WaitingGroup(groupName, color, listOf(fighter))
+                }
+            } catch (e: Exception) {
+                println("Could not read waiting fighter line: $line (${e.message})")
+            }
+        }
+        return result
+    }
+
     private fun fighterNameAtTurn(lines: List<String>, turn: TurnInfo, order: List<Int>?): String? {
         val names = mutableListOf<String>()
         var inGroup = false
@@ -419,9 +458,11 @@ object Data {
     internal fun restoreFromLines(lines: List<String>, fallbackName: String? = null, fromStart: Boolean = false) {
         val turn = readTurn(lines)
         val order = readOrder(lines)
+        val waiting = readWaiting(lines)
         val restoredRound = if (fromStart) 1 else (turn?.round?.coerceAtLeast(1) ?: 1)
         val groups = parseFight(lines, currentRound = restoredRound)
         showLoaded(groups, fallbackName ?: turn?.name ?: GroupManager.currentListName.value)
+        waiting.forEach { WaitingList.add(it.name, it.color, it.fighters) }
         if (order != null && order.size == GroupManager.fighters.size &&
             order.toSet().size == order.size && order.all { it in GroupManager.fighters.indices }
         ) {
@@ -435,6 +476,9 @@ object Data {
             GroupManager.currentIndex = if (GroupManager.fighters.isEmpty()) 0 else (turn?.index ?: 0).coerceIn(0, GroupManager.fighters.lastIndex)
             GroupManager.fighters.forEachIndexed { index, fighter ->
                 FightLog.rebaseConditions(fighter, isTurnOver = index < GroupManager.currentIndex, round = GroupManager.currentRound)
+            }
+            WaitingList.groups.flatMap { it.fighters }.forEach { fighter ->
+                FightLog.rebaseConditions(fighter, isTurnOver = true, round = GroupManager.currentRound)
             }
         }
     }
