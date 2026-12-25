@@ -187,7 +187,7 @@ object FightLog {
     }
 
     @OptIn(ExperimentalUuidApi::class)
-    fun delete(fighter: Fighter) {
+    fun delete(fighter: Fighter, onUndo: () -> Unit = {}) {
         val group = fighter.group.value
         val indexInGroup = group.fighters.value.indexOfFirst { it === fighter }
         val indexInFight = GroupManager.fighters.indexOfFirst { it === fighter }
@@ -223,19 +223,22 @@ object FightLog {
                 source = null,
                 isPlayer = fighter.isPlayer,
                 undo = {
-                    val giveTurnBack = hadTurn && GroupManager.currentIndex == indexAfter && GroupManager.currentRound == roundAfter
-                    if (group.uuid.value != GroupManager.freeGroup.value.uuid.value &&
-                        GroupManager.groups.none { it.uuid.value == group.uuid.value }
-                    ) {
-                        GroupManager.restoreGroup(group, if (groupIndex >= 0) groupIndex else GroupManager.groups.size)
-                    }
-                    group.restoreFighter(fighter, indexInGroup.coerceAtLeast(0), indexInFight.coerceAtLeast(0))
-                    if (giveTurnBack) {
-                        GroupManager.currentIndex = oldIndex
-                        GroupManager.currentRound = oldRound
-                    }
-                    if (removedJoined != null) {
-                        _entries.add(joinedIndex.coerceIn(0, _entries.size), removedJoined)
+                    if (!isPresent(fighter)) {
+                        onUndo()
+                        val giveTurnBack = hadTurn && GroupManager.currentIndex == indexAfter && GroupManager.currentRound == roundAfter
+                        if (group.uuid.value != GroupManager.freeGroup.value.uuid.value &&
+                            GroupManager.groups.none { it.uuid.value == group.uuid.value }
+                        ) {
+                            GroupManager.restoreGroup(group, if (groupIndex >= 0) groupIndex else GroupManager.groups.size)
+                        }
+                        group.restoreFighter(fighter, indexInGroup.coerceAtLeast(0), indexInFight.coerceAtLeast(0))
+                        if (giveTurnBack) {
+                            GroupManager.currentIndex = oldIndex
+                            GroupManager.currentRound = oldRound
+                        }
+                        if (removedJoined != null) {
+                            _entries.add(joinedIndex.coerceIn(0, _entries.size), removedJoined)
+                        }
                     }
                 },
                 action = actionNumber(),

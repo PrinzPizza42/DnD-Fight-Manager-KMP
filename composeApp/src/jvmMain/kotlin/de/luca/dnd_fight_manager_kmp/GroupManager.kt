@@ -104,6 +104,7 @@ object GroupManager {
     fun deleteEverything() {
         groups.forEach { deleteGroupWithAllFighters(it) }
         freeGroup.value.deleteAllFighters()
+        WaitingList.clear()
         campaignPath = null
     }
 
