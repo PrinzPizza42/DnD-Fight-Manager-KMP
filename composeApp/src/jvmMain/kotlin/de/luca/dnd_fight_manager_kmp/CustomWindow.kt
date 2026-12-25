@@ -10,8 +10,10 @@ import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Window
+import androidx.compose.ui.window.WindowState
 import org.jetbrains.compose.resources.DrawableResource
 import org.jetbrains.compose.resources.painterResource
 import kotlin.uuid.ExperimentalUuidApi
@@ -22,8 +24,11 @@ class CustomWindow @OptIn(ExperimentalUuidApi::class) constructor(
     val title: MutableState<String>,
     val onCloseRequest: () -> Unit,
     val icon: DrawableResource,
-    private var open: MutableState<Boolean> = mutableStateOf(true)
+    private var open: MutableState<Boolean> = mutableStateOf(true),
+    size: DpSize = DpSize(800.dp, 600.dp)
 ) {
+    private val windowState = WindowState(size = size)
+
     @OptIn(ExperimentalUuidApi::class)
     var content: @Composable () -> Unit = {
         Box(Modifier.fillMaxSize().background(Color.White, RoundedCornerShape(10.dp))) {
@@ -38,6 +43,7 @@ class CustomWindow @OptIn(ExperimentalUuidApi::class) constructor(
                 onCloseRequest()
                 hide()
             },
+            state = windowState,
             title = title.value,
             icon = painterResource(icon),
             visible = open.value

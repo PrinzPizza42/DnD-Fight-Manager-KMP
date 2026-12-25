@@ -4,6 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
 import dnd_fight_manager_kmp.composeapp.generated.resources.Res
 import dnd_fight_manager_kmp.composeapp.generated.resources.icon
 import org.jetbrains.compose.resources.DrawableResource
@@ -19,12 +21,14 @@ object WindowManager {
         onCloseRequest: () -> Unit,
         content: @Composable (() -> Unit)? = null,
         icon: DrawableResource = iconRessource,
-        title: MutableState<String> = mainWindowTitle
+        title: MutableState<String> = mainWindowTitle,
+        size: DpSize = DpSize(800.dp, 600.dp)
     ): CustomWindow {
         val newWindow = CustomWindow(
             onCloseRequest = onCloseRequest,
             icon = icon,
             title = title,
+            size = size
         )
         if(content != null) newWindow.content = content
 

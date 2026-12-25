@@ -425,7 +425,12 @@ internal fun amountField(
 }
 
 @Composable
-internal fun combatOverlay(title: String, width: Dp = 520.dp, content: @Composable ColumnScope.() -> Unit) {
+internal fun combatOverlay(
+    title: String,
+    width: Dp = 520.dp,
+    actions: @Composable () -> Unit = {},
+    content: @Composable ColumnScope.() -> Unit
+) {
     Column(
         Modifier
             .width(width)
@@ -438,6 +443,7 @@ internal fun combatOverlay(title: String, width: Dp = 520.dp, content: @Composab
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(title, Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
+            actions()
             IconButton(
                 onClick = { closeOverlay() },
                 content = { Icon(imageVector = Icons.Default.Close, contentDescription = "Schließen") }

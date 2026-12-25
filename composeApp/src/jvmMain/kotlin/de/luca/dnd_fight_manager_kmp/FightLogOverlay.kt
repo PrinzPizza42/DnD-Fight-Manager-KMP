@@ -5,8 +5,11 @@ import androidx.compose.foundation.VerticalScrollbar
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -31,6 +34,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -38,10 +46,12 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.luca.dnd_exchange.FightEvent
 import de.luca.dnd_exchange.FightEventKind
+import java.awt.Frame
 
 private val LOG_BG = Color(0xFF1C1917)
 private val LOG_TEXT = Color(0xFFD6D3D1)
@@ -232,65 +242,130 @@ internal fun fightLogConsole(modifier: Modifier = Modifier) {
     }
 }
 
-fun showFightLogOverlay() = Overlay.showOverlay({
+private const val FIGHT_LOG_TITLE = "Verlauf"
+private var fightLogWindow: CustomWindow? = null
+
+@Composable
+internal fun ColumnScope.fightLogContent(isWindow: Boolean, onNoteAdded: () -> Unit) {
     var note by remember { mutableStateOf(TextFieldValue("")) }
     val noteFocus = remember { FocusRequester() }
 
     fun submit() {
         if (note.text.isBlank()) return
         FightLog.note(note.text)
-        Overlay.closeOverlay()
+        note = TextFieldValue("")
+        onNoteAdded()
+        if (isWindow) noteFocus.requestFocus()
     }
 
-    combatOverlay("Verlauf") {
-        // combatOverlay focuses itself in a LaunchedEffect that runs after its content
-        LaunchedEffect(Unit) {
-            withFrameNanos {}
-            noteFocus.requestFocus()
-        }
+    // In the popup, combatOverlay focuses itself in a LaunchedEffect that runs after its content
+    LaunchedEffect(Unit) {
+        withFrameNanos {}
+        noteFocus.requestFocus()
+    }
 
-        fightLogConsole(Modifier.fillMaxWidth().heightIn(max = 300.dp))
+    fightLogConsole(
+        if (isWindow) Modifier.fillMaxWidth().weight(1f)
+        else Modifier.fillMaxWidth().heightIn(max = 300.dp)
+    )
 
-        Row(
-            Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
-            textField(
-                value = note,
-                onValueChange = { if (it.text.length <= 200) note = it },
-                label = "Notiz zu Runde ${FightLog.round}",
-                modifier = Modifier.weight(1f).focusRequester(noteFocus),
-                onEnter = ::submit
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        // In the standalone window, menuFocusRequester belongs to the main window and must not steal focus
+        val fieldModifier = Modifier
+            .weight(1f)
+            .focusRequester(noteFocus)
+            .let { mod ->
+                if (!isWindow) mod else mod.onPreviewKeyEvent { event ->
+                    when (event.key) {
+                        Key.Enter, Key.NumPadEnter -> {
+                            if (event.type == KeyEventType.KeyDown) submit()
+                            true
+                        }
+                        Key.Escape -> true
+                        else -> false
+                    }
+                }
+            }
+        textField(
+            value = note,
+            onValueChange = { if (it.text.length <= 200) note = it },
+            label = "Notiz zu Runde ${FightLog.round}",
+            modifier = fieldModifier,
+            onEnter = ::submit
+        )
+        Button(
+            onClick = ::submit,
+            enabled = note.text.isNotBlank(),
+            colors = ButtonDefaults.buttonColors(
+                contentColor = Color.White,
+                disabledContentColor = Color.DarkGray
             )
-            Button(
-                onClick = ::submit,
-                enabled = note.text.isNotBlank(),
-                colors = ButtonDefaults.buttonColors(
-                    contentColor = Color.White,
-                    disabledContentColor = Color.DarkGray
-                )
-            ) {
-                Text("Hinzufügen")
-            }
+        ) {
+            Text("Hinzufügen")
         }
+    }
 
-        val undoableEvents = FightLog.undoableEvents
-        if (undoableEvents.isNotEmpty()) {
-            OutlinedButton(
-                onClick = { undoWithNotice() },
-                modifier = Modifier.fillMaxWidth(),
-                colors = ButtonDefaults.outlinedButtonColors(
-                    containerColor = Color.White,
-                    contentColor = Color.Black
-                )
+    val undoableEvents = FightLog.undoableEvents
+    if (undoableEvents.isNotEmpty()) {
+        OutlinedButton(
+            onClick = { undoWithNotice() },
+            modifier = Modifier.fillMaxWidth(),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = Color.White,
+                contentColor = Color.Black
+            )
+        ) {
+            Text(
+                "Rückgängig: ${undoableEvents.describeAction()}",
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+    }
+}
+
+internal fun openFightLogWindow() {
+    val existing = fightLogWindow
+    if (existing != null && existing in WindowManager.windowList) {
+        val frame = Frame.getFrames().firstOrNull { it.isVisible && it.title == FIGHT_LOG_TITLE }
+        if (frame != null) {
+            frame.extendedState = frame.extendedState and Frame.ICONIFIED.inv()
+            frame.toFront()
+        }
+        return
+    }
+    fightLogWindow = WindowManager.openNewWindow(
+        onCloseRequest = {},
+        content = {
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .background(Color.White)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                Text(
-                    "Rückgängig: ${undoableEvents.describeAction()}",
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                fightLogContent(isWindow = true, onNoteAdded = {})
+            }
+        },
+        title = mutableStateOf(FIGHT_LOG_TITLE),
+        size = DpSize(520.dp, 600.dp)
+    )
+}
+
+fun showFightLogOverlay() = Overlay.showOverlay({
+    combatOverlay(
+        title = FIGHT_LOG_TITLE,
+        actions = {
+            openAsWindowIconButton {
+                Overlay.closeOverlay()
+                openFightLogWindow()
             }
         }
+    ) {
+        fightLogContent(isWindow = false, onNoteAdded = Overlay::closeOverlay)
     }
 })

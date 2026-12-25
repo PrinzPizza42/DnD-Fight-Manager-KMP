@@ -1,6 +1,9 @@
 package de.luca.dnd_fight_manager_kmp
 
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
 import de.luca.dnd_exchange.*
 import java.io.File
@@ -592,6 +595,47 @@ class FightLogTest {
             val added = FightLog.entries.last().event.describe()
             waitForText(added)
             screenshot("fight-log-console")
+        }
+    }
+
+    @Test
+    fun fightLogWindowContentAddsMultipleNotesWithoutApp() {
+        UiDriver.run(width = 520, height = 600, content = {
+            Column(Modifier.fillMaxSize()) {
+                fightLogContent(isWindow = true, onNoteAdded = {})
+            }
+        }) {
+            type("Erste Notiz")
+            press(Key.Enter)
+            waitForText("Notiz: Erste Notiz")
+            assertEquals(listOf("Erste Notiz"), FightLog.entries.map { it.event.text })
+            assertFalse(labels.contains("Erste Notiz"))
+
+            type("Zweite Notiz")
+            press(Key.Enter)
+            waitForText("Notiz: Zweite Notiz")
+            assertEquals(listOf("Erste Notiz", "Zweite Notiz"), FightLog.entries.map { it.event.text })
+        }
+    }
+
+    @Test
+    fun openAsWindowClosesOverlayAndKeepsSingleVerlaufWindow() {
+        try {
+            UiDriver.run(content = { App(mutableStateOf("x")) }) {
+                press(Key.R, alt = true)
+                waitFor("overlay open") { Overlay.isActive }
+                clickLast("Open as window")
+                waitFor("overlay closed") { !Overlay.isActive }
+                assertEquals(listOf("Verlauf"), WindowManager.windowList.map { it.title.value })
+
+                press(Key.R, alt = true)
+                waitFor("overlay open again") { Overlay.isActive }
+                clickLast("Open as window")
+                waitFor("overlay closed again") { !Overlay.isActive }
+                assertEquals(listOf("Verlauf"), WindowManager.windowList.map { it.title.value })
+            }
+        } finally {
+            WindowManager.windowList.filter { it.title.value == "Verlauf" }.forEach(WindowManager::removeWindow)
         }
     }
 }

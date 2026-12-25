@@ -16,7 +16,7 @@ A Desktop application built with **Kotlin Multiplatform** and **Compose Multipla
 - **Death Saving Throws:** Characters at 0 HP show clickable success/failure death save markers ("stabil" / "tot") that reset on healing and restore on undo.
 - **Messages & Visual Feedback:** HP buttons flash red or green on change, and short status messages report multi-target actions, fallen fighters, ending conditions, undos, and save results.
 - **Turn Tracking:** Easily navigate through the initiative order. The app keeps track of the current fighter and automatically increments the round counter when a full round is completed.
-- **Fight Log:** Automatically records damage, healing, conditions, arrivals, and round notes with undo support, saves them with the fight, and sends them to the Dungeon Master Manager.
+- **Fight Log:** Automatically records damage, healing, conditions, arrivals, and round notes in a dark console view that can also be opened in its own window during a fight, with undo support, save/load, and export to the Dungeon Master Manager.
 - **Save & Load:** Persist your encounter data by saving and loading it, so you never lose your progress during a session.
 - **Crash Recovery:** Automatically backs up the active fight (including turn order, round, and conditions) and offers to restore it on the next start.
 - **Notepad:** A built-in notepad for keeping track of encounter-specific notes or GM secrets.
