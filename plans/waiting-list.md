@@ -116,6 +116,25 @@ Fighters are prepared before the fight without taking part. During the fight the
   - Check: `./check.sh NoticeTest`, then `./check.sh`
   - Commit: "Open the waiting list from a round event"
 
+- [ ] 7. Effects happen again after setting the round back (found in the review, stay on `waiting-list`)
+  - Problem: fighters remember the last round in which their effects were applied. After setting "Runden" back to 1 with its arrow, for example to fight again with the same fighters, effects do nothing until the old round is reached.
+  - Change: `GroupManager.kt`, below `previousTurn`, which stays as it is:
+    ```kotlin
+    /** Only for the arrow at "Runden". Effects of conditions happen again from here on, unlike after [previousTurn]. */
+    fun previousRound() {
+        if (currentRound <= 1) return
+        currentRound--
+        (fighters + WaitingList.groups.flatMap { it.fighters }).forEach {
+            it.beginEffectsRound = minOf(it.beginEffectsRound, currentRound - 1)
+            it.endEffectsRound = minOf(it.endEffectsRound, currentRound - 1)
+        }
+    }
+    ```
+  - Change: `App.kt`, `currentRoundManagement`: the left arrow calls `GroupManager.previousRound()`.
+  - Test: `NoticeTest`: A and B with 100 HP, B has "Brennend" D5 and "Glut" D1E, both without a limit. `advanceTurn` 8 times: round 5, B 76. `previousRound` 4 times: round 1. `advanceTurn` 4 times: B 64. This was tried and works.
+  - Check: `./check.sh NoticeTest`, then `./check.sh`
+  - Commit: "Apply effects again after setting the round back"
+
 ## Risks
 
 - Old saves must load. A save with waiting fighters opened in an older version loses them, everything else stays.
