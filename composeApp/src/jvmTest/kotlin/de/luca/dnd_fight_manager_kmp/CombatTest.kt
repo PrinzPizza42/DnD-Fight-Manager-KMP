@@ -178,12 +178,46 @@ class CombatTest {
         pc.stats.value = CombatStats(maxHp = 20, hp = 0)
         UiDriver.run(content = { App(mutableStateOf("x")) }) {
             click("Rettung 3")
+            click("Nur stabil")
             waitForText("stabil")
             assertEquals(3, pc.deathSaves.value.successes)
 
             click("Rettung 3")
             waitFor("stabil gone") { !isShown("stabil") }
             assertEquals(2, pc.deathSaves.value.successes)
+        }
+    }
+
+    @Test
+    fun threeDeathSaveSuccessesOfferReviveAndCanBeUndone() {
+        val pc = fighter("Mira", hp = 0, skip = false)
+        pc.stats.value = CombatStats(maxHp = 20, hp = 0)
+        UiDriver.run(content = { App(mutableStateOf("x")) }) {
+            click("Rettung 3")
+            waitForText("Mira wiederbeleben?")
+            screenshot("revive-dialog")
+            click("Wiederbeleben")
+            waitFor("overlay closed") { !Overlay.isActive }
+            assertEquals(1, pc.stats.value.hp)
+            assertEquals(DeathSaves(), pc.deathSaves.value)
+            assertEquals(listOf(FightEventKind.HEALING), FightLog.entries.map { it.event.kind })
+
+            FightLog.undo()
+            frames()
+            assertEquals(0, pc.stats.value.hp)
+            assertEquals(DeathSaves(successes = 3, failures = 0), pc.deathSaves.value)
+            assertFalse(Overlay.isActive)
+
+            click("stabil")
+            waitForText("Mira wiederbeleben?")
+            click("Nur stabil")
+            waitFor("overlay closed") { !Overlay.isActive }
+
+            pc.deathSaves.value = DeathSaves(successes = 0, failures = 3)
+            frames()
+            click("Rettung 3")
+            assertEquals(3, pc.deathSaves.value.successes)
+            assertFalse(Overlay.isActive)
         }
     }
 }

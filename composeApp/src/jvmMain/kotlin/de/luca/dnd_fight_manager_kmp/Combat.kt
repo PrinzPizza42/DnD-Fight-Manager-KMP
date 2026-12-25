@@ -42,6 +42,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -212,7 +213,17 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
             if(hp == 0 && !fighter.skipWhenDown.value) {
-                deathSavesRow(fighter.deathSaves.value) { fighter.deathSaves.value = it }
+                deathSavesRow(
+                    fighter.deathSaves.value,
+                    onChange = { next ->
+                        val prev = fighter.deathSaves.value
+                        fighter.deathSaves.value = next
+                        if (prev.successes < 3 && next.successes == 3 && next.failures < 3) {
+                            showReviveOverlay(fighter)
+                        }
+                    },
+                    onStable = { showReviveOverlay(fighter) }
+                )
             }
             fighter.conditions.value.forEach { condition ->
                 val remaining = condition.remaining(isTurnOver)
@@ -232,7 +243,7 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
 }
 
 @Composable
-private fun deathSavesRow(saves: DeathSaves, onChange: (DeathSaves) -> Unit) {
+private fun deathSavesRow(saves: DeathSaves, onChange: (DeathSaves) -> Unit, onStable: () -> Unit) {
     val green = Color(0xFF2E7D32)
     val red = Color(0xFFC62828)
     Row(
@@ -274,7 +285,7 @@ private fun deathSavesRow(saves: DeathSaves, onChange: (DeathSaves) -> Unit) {
                     }
             )
         }
-        if (saves.successes == 3) Text("stabil", color = green, maxLines = 1)
+        if (saves.successes == 3) Text("stabil", color = green, maxLines = 1, modifier = Modifier.clickable(onClick = onStable))
         if (saves.failures == 3) Text("tot", color = red, maxLines = 1)
     }
 }
@@ -405,6 +416,56 @@ internal fun combatOverlay(title: String, width: Dp = 520.dp, content: @Composab
     LaunchedEffect(Unit) { menuFocusRequester.requestFocus() }
     LaunchedEffect(KeyBinds.closeMenu.value) { if(KeyBinds.closeMenu.value) closeOverlay() }
 }
+
+private fun showReviveOverlay(fighter: Fighter) = Overlay.showOverlay({
+    var amount by remember { mutableStateOf("1") }
+    val amountFocus = remember { FocusRequester() }
+
+    fun revive() {
+        val number = sumOf(amount)?.takeIf { it > 0 }
+        if (number == null) {
+            amountFocus.requestFocus()
+            return
+        }
+        FightLog.changeStats(fighter, FightEventKind.HEALING, number, fighter.stats.value.heal(number))
+        closeOverlay()
+    }
+
+    combatOverlay("Drei Rettungswürfe geschafft") {
+        LaunchedEffect(Unit) {
+            withFrameNanos {}
+            amountFocus.requestFocus()
+        }
+        Text("${fighter.name.value} wiederbeleben?", color = Color.Black)
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("TP", color = Color.Black)
+            amountField(
+                value = amount,
+                onValueChange = { amount = it },
+                focusRequester = amountFocus,
+                onEnter = ::revive,
+                onEscape = Overlay::closeOverlay,
+                width = 80.dp
+            )
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Button(
+                onClick = ::revive,
+                colors = ButtonDefaults.buttonColors(contentColor = Color.White)
+            ) { Text("Wiederbeleben") }
+            OutlinedButton(
+                onClick = { closeOverlay() },
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = Color.Black)
+            ) { Text("Nur stabil") }
+        }
+    }
+})
 
 private fun showStatsOverlay(fighter: Fighter) = Overlay.showOverlay({
     val old = fighter.stats.value
