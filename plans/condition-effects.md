@@ -40,7 +40,7 @@ A condition can damage or heal its fighter at the beginning or the end of each o
 
 ## Steps
 
-- [ ] 1. Data model and saving
+- [x] 1. Data model and saving
   - Change: `Combat.kt`:
     ```kotlin
     /** Happens every turn. [amount] is null if it is rolled. */
@@ -56,7 +56,7 @@ A condition can damage or heal its fighter at the beginning or the end of each o
   - Check: `./check.sh CombatTest RecoveryTest SavedConditionsTest`, then `./check.sh`
   - Commit: "Save effects of conditions"
 
-- [ ] 2. Messages with a button, and the cause in the log
+- [x] 2. Messages with a button, and the cause in the log
   - Change: `Notices.kt`: `class NoticeButton(val label: String, val onClick: () -> Unit)`. `Notice` and `Notices.show` get the last parameters `button: NoticeButton? = null, isForTurn: Boolean = false`. A message with `isForTurn` behaves like a sticky one in `noticeHost`, but `Notices.show` may push it out like one that vanishes, so a round event is never lost because of it. The button closes the message and then calls `onClick`.
   - `NoticeButton` has a third value `val closes: Boolean = true`. With false the message stays. `plans/waiting-list.md` needs that.
   - The button is only shown while `!Overlay.isActive`: opening a window from it would replace a question that still waits for its answer.
@@ -65,7 +65,7 @@ A condition can damage or heal its fighter at the beginning or the end of each o
   - Check: `./check.sh FightLogTest NoticeTest`, then `./check.sh`
   - Commit: "Show messages with a button and the cause of damage"
 
-- [ ] 3. Apply the effects
+- [x] 3. Apply the effects
   - Change: `Fighter.kt`: in the body, not in the constructor: `/** So going back and forward does not apply effects twice. */ var beginEffectsRound = 0` and `var endEffectsRound = 0`.
   - Change: `Notices.kt`: `private fun applyEffects(fighter: Fighter, atEnd: Boolean)`. Order in `advanceTurn`: close all messages with `isForTurn`, collect `activeBefore` as today, `applyEffects(current, atEnd = true)` **before** `GroupManager.nextTurn()`, then `nextTurn()`, refill the counters, `applyEffects(newCurrent, atEnd = false)`. Both only if there is a current fighter.
     - Return if `fighter.isDefeated`. Return if `GroupManager.currentRound` is not above `endEffectsRound` or `beginEffectsRound`, depending on `atEnd`, otherwise set it.
@@ -82,7 +82,7 @@ A condition can damage or heal its fighter at the beginning or the end of each o
   - Check: `./check.sh NoticeTest`, then `./check.sh`
   - Commit: "Apply effects of conditions every turn"
 
-- [ ] 4. Enter and see them
+- [x] 4. Enter and see them
   - Change: `ActionOverlay.kt`: the row from "Behavior" as `smallButton` (cycles like `Share.next`) and `amountField(width = 60.dp)`, then the `smallButton` "Zugbeginn" / "Zugende". All three have to fit into one row of 320 dp: check it in the screenshot. Enter there applies the own condition if it has a name, otherwise nothing. "Zahl" is `sumOf`; 0 counts as no number.
   - `applyCondition` gets the last parameter `effect: ConditionEffect? = null`. `submitCondition` gets `defaultEffect: ConditionEffect? = null`, like `defaultTurns`. "Speichern" stores the effect. In "Bearbeiten" the label of a saved condition also contains it.
   - Change: `conditionChip` gets the condition instead of the name. `internal fun effectLabel(effect: ConditionEffect): String`: "(−5)", "(+10)", "(−?)", "(−5, Ende)", with the character "−".
@@ -99,5 +99,5 @@ A condition can damage or heal its fighter at the beginning or the end of each o
 
 ## Done when
 
-- [ ] `./check.sh` passes
+- [x] `./check.sh` passes
 - [ ] Click through by the user: "Brennend" with 5 and with no number, once at the end of the turn, a few turns, back and forward, undo, save and continue.
