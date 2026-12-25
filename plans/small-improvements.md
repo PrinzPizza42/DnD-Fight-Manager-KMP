@@ -37,13 +37,13 @@ Four small changes: windows open without the slow blur, Shift+Enter heals instea
 
 ## Steps
 
-- [ ] 1. Remove the blur
+- [x] 1. Remove the blur
   - Change: `App.kt`: delete the line `.blur(if(Overlay.isActive) 3.dp else 0.dp)` and its import.
   - Test: none, the full run is enough.
   - Check: `./check.sh`
   - Commit: "Remove the slow blur behind windows"
 
-- [ ] 2. Shift+Enter heals
+- [x] 2. Shift+Enter heals
   - Change: `amountField` gets the parameter `onShiftEnter: () -> Unit = onEnter`, called for Enter and NumPadEnter if `event.isShiftPressed`. `combatLine` passes `{ use(FightEventKind.HEALING, CombatStats::heal) }`.
   - `submitAmount` gets the parameter `mode: ActionMode = activeMode` and uses it instead of `activeMode`. Shift+Enter passes `HEAL` in `DAMAGE` and `HEAL`, otherwise `activeMode`. Callers use a lambda now, because `::submitAmount` no longer fits `() -> Unit`.
   - `UiDriver.press` gets a last parameter `shift: Boolean = false`, passed as `isShiftPressed` to both events.
@@ -52,7 +52,7 @@ Four small changes: windows open without the slow blur, Shift+Enter heals instea
   - Check: `./check.sh ActionTest`, then `./check.sh`
   - Commit: "Heal with Shift and Enter"
 
-- [ ] 3. Mark events in the notes
+- [x] 3. Mark events in the notes
   - Change: `Notices.kt`: `private val EVENT_LINE = Regex("""^runde\s+(\d+)\s*:\s*(.+)$""", RegexOption.IGNORE_CASE)` and `internal fun eventIn(line: String): Pair<Int, String>?`: round and trimmed text, null if there is no match, the text is blank or the round is below 2. `eventsOf` uses it, so marking and reminding never differ.
   - Change: `App.kt`: the `OutlinedTextField` in `notepadContent` gets a `visualTransformation`. Read `currentRound` in the composable and `remember` the transformation with it as key. It returns `TransformedText(marked, OffsetMapping.Identity)`. `marked` is the unchanged text, with `SpanStyle(background, color)` from the start to the end of each line for which `eventIn` is not null.
   - Colors: round above `currentRound`: background `0xFFD1C4E9`, text black. Otherwise background `0xFFE0E0E0`, text `Color.DarkGray`.
@@ -62,7 +62,7 @@ Four small changes: windows open without the slow blur, Shift+Enter heals instea
   - Check: `./check.sh NoticeTest`, then `./check.sh`
   - Commit: "Mark recognised events in the notes"
 
-- [ ] 4. Revive after three successes
+- [x] 4. Revive after three successes
   - Change: `Combat.kt`: `private fun showReviveOverlay(fighter: Fighter) = Overlay.showOverlay({ combatOverlay("Drei Rettungswürfe geschafft") { ... } })`. Use `amountField` and focus it like in `showActionOverlay` (`withFrameNanos {}` first). `onEscape = Overlay::closeOverlay`.
   - "Wiederbeleben": `sumOf`, must be above 0. `FightLog.changeStats(fighter, FightEventKind.HEALING, number, fighter.stats.value.heal(number))`, then close. `changeStats` already resets the saving throws and restores them with undo.
   - In `combatLine`, `onChange` of `deathSavesRow`: store the new value first. Then open the window if successes went from below 3 to 3 and failures are below 3.
@@ -78,5 +78,5 @@ Four small changes: windows open without the slow blur, Shift+Enter heals instea
 
 ## Done when
 
-- [ ] `./check.sh` passes
+- [x] `./check.sh` passes
 - [ ] Click through by the user: open and close windows with a large window, Shift+Enter in the list, type an event, three successes.
