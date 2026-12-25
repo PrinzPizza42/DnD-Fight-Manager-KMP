@@ -274,4 +274,74 @@ class FightInboxTest {
         assertEquals(listOf("Dazugekommen: Ork"), Notices.all.map { it.text })
         assertTrue(exchange.waitingReinforcements().isEmpty())
     }
+
+    @Test
+    fun waitingTeamsGoToWaitingListAndKeepNumberingOrder() {
+        val goblin = EntityRef("g", "/p")
+        val captain = EntityRef("c", "/p")
+
+        fun checkOrder(waitingFirst: Boolean) {
+            clear()
+            val teams = if (waitingFirst) {
+                listOf(Team("Wachen", "#3B82F6", isWaiting = true), Team("Bande", "#EF4444"))
+            } else {
+                listOf(Team("Bande", "#EF4444"), Team("Wachen", "#3B82F6", isWaiting = true))
+            }
+            val bandeIndex = if (waitingFirst) 1 else 0
+            val wachenIndex = if (waitingFirst) 0 else 1
+            val participants = if (waitingFirst) {
+                listOf(
+                    Participant(goblin, "Goblin", "Monster", null, count = 2, team = wachenIndex, stats = CombatStats(15, 7)),
+                    Participant(captain, "Hauptmann", "NPC", null, count = 1, team = wachenIndex, stats = CombatStats(17, 40)),
+                    Participant(goblin, "Goblin", "Monster", null, count = 2, team = bandeIndex, stats = CombatStats(15, 7))
+                )
+            } else {
+                listOf(
+                    Participant(goblin, "Goblin", "Monster", null, count = 2, team = bandeIndex, stats = CombatStats(15, 7)),
+                    Participant(goblin, "Goblin", "Monster", null, count = 2, team = wachenIndex, stats = CombatStats(15, 7)),
+                    Participant(captain, "Hauptmann", "NPC", null, count = 1, team = wachenIndex, stats = CombatStats(17, 40))
+                )
+            }
+            startFight(Fight("Überfall", participants, teams = teams))
+
+            assertEquals(listOf("Goblin 1", "Goblin 2"), names)
+            assertEquals(listOf("Bande"), GroupManager.groups.map { it.name.value })
+            val waitingGroup = WaitingList.groups.single()
+            assertEquals("Wachen", waitingGroup.name)
+            assertEquals(Color(0xFF3B82F6), waitingGroup.color)
+            assertEquals(listOf("Goblin 3", "Goblin 4", "Hauptmann"), waitingGroup.fighters.map { it.name.value })
+            assertEquals(CombatStats(15, 7, 7), waitingGroup.fighters[0].stats.value)
+            assertEquals(goblin, waitingGroup.fighters[0].entity)
+            assertEquals("Monster", waitingGroup.fighters[0].entityType)
+            assertEquals(CombatStats(17, 40, 40), waitingGroup.fighters[2].stats.value)
+            assertEquals(captain, waitingGroup.fighters[2].entity)
+            assertEquals("NPC", waitingGroup.fighters[2].entityType)
+        }
+
+        checkOrder(waitingFirst = false)
+        checkOrder(waitingFirst = true)
+
+        val extra = addReinforcements(Fight("x", listOf(Participant(goblin, "Goblin", "Monster", null, count = 1))))
+        assertEquals(listOf("Goblin 5"), extra.map { it.name.value })
+        assertEquals("Bande", extra.single().group.value.name.value)
+    }
+
+    @Test
+    fun fightWithOnlyWaitingTeamsProtectsAgainstReplacement() {
+        val waitingOnly = Fight(
+            "Hinterhalt",
+            listOf(Participant(EntityRef("g", null), "Goblin", "Monster", null, count = 2, team = 0)),
+            teams = listOf(Team("Wachen", "#3B82F6", isWaiting = true))
+        )
+        exchange.send(waitingOnly)
+        inbox.receive(exchange.newestFight()!!)
+        assertFalse(Overlay.isActive)
+        assertTrue(GroupManager.fighters.isEmpty())
+        assertTrue(GroupManager.groups.isEmpty())
+        assertEquals(2, WaitingList.count)
+
+        send()
+        assertTrue(Overlay.isActive)
+        assertEquals(2, WaitingList.count)
+    }
 }

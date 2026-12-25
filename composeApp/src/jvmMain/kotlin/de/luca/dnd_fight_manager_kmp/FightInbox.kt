@@ -115,7 +115,9 @@ class FightInbox(private val exchange: ExchangeFolder = ExchangeFolder()) {
 fun startFight(fight: Fight) {
     GroupManager.deleteEverything()
     FightLog.clear()
-    GroupManager.addAll(groupsOf(fight))
+    val (activeGroups, waitingGroups) = groupsOf(fight)
+    GroupManager.addAll(activeGroups)
+    waitingGroups.forEach { WaitingList.add(it.name, it.color, it.fighters) }
     GroupManager.currentIndex = 0
     GroupManager.currentRound = 1
     GroupManager.notepad = fight.notes
@@ -124,23 +126,44 @@ fun startFight(fight: Fight) {
     GroupManager.currentListName.value = fight.name.replace(Regex("""[\\/:*?"<>|\p{Cntrl}]"""), "_").trim().ifBlank { "encounter" }
 }
 
+private fun isWaiting(participant: Participant, fight: Fight): Boolean {
+    val teamIndex = participant.team?.takeIf { it in fight.teams.indices } ?: return false
+    return fight.teams[teamIndex].isWaiting
+}
+
 /** Teams become groups in order. Participants without a team are grouped as before: players together, every other entity on its own. */
 @OptIn(ExperimentalUuidApi::class)
-private fun groupsOf(fight: Fight): List<Group> {
+private fun groupsOf(fight: Fight): Pair<List<Group>, List<WaitingGroup>> {
     val totals = fight.participants.groupingBy { it.entity }.fold(0) { sum, participant -> sum + participant.count }
     val nextNumber = mutableMapOf<EntityRef, Int>()
-    val fighters = fight.participants.map { participant ->
+    val fighters = arrayOfNulls<List<Fighter>>(fight.participants.size)
+    val (waitingParticipants, fightingParticipants) = fight.participants.withIndex().partition { (_, participant) ->
+        isWaiting(participant, fight)
+    }
+    for ((index, participant) in fightingParticipants + waitingParticipants) {
         val start = nextNumber[participant.entity] ?: 1
         nextNumber[participant.entity] = start + participant.count
-        fightersOf(participant, start, numbered = (totals[participant.entity] ?: 0) > 1)
+        fighters[index] = fightersOf(participant, start, numbered = (totals[participant.entity] ?: 0) > 1)
     }
 
     val indexed = fight.participants.withIndex().groupBy { (_, participant) ->
         participant.team?.takeIf { it in fight.teams.indices }
     }
-    val teamGroups = fight.teams.mapIndexedNotNull { index, team ->
+    val teamGroups = mutableListOf<Triple<String, Color?, List<IndexedValue<Participant>>>>()
+    val waitingGroups = mutableListOf<WaitingGroup>()
+    fight.teams.forEachIndexed { index, team ->
         val members = indexed[index].orEmpty()
-        if (members.isEmpty()) null else Triple(team.name, parseColor(team.color), members)
+        if (members.isNotEmpty()) {
+            if (team.isWaiting) {
+                waitingGroups += WaitingGroup(
+                    name = team.name.ifBlank { "?" },
+                    color = parseColor(team.color) ?: Color.random(),
+                    fighters = members.flatMap { fighters[it.index]!! }
+                )
+            } else {
+                teamGroups += Triple(team.name, parseColor(team.color), members)
+            }
+        }
     }
     val (players, others) = indexed[null].orEmpty().partition { (_, participant) -> participant.type == "PC" }
     val ungrouped = (if (players.isEmpty()) emptyList() else listOf("Spieler" to players)) + others.map { it.value.name to listOf(it) }
@@ -148,14 +171,15 @@ private fun groupsOf(fight: Fight): List<Group> {
         Triple(name, members.firstNotNullOfOrNull { parseColor(it.value.color) }, members)
     }
 
-    return (teamGroups + fallbackGroups).map { (name, color, members) ->
+    val activeGroups = (teamGroups + fallbackGroups).map { (name, color, members) ->
         val group = Group(
             name = mutableStateOf(name.ifBlank { "?" }),
             color = mutableStateOf(color ?: Color.random())
         )
-        members.flatMap { fighters[it.index] }.forEach(group::addFighter)
+        members.flatMap { fighters[it.index]!! }.forEach(group::addFighter)
         group
     }
+    return activeGroups to waitingGroups
 }
 
 /** Adds fighters from [fight] to the running fight without replacing anything. */
@@ -168,14 +192,15 @@ fun addReinforcements(fight: Fight): List<Fighter> {
     val added = mutableListOf<Fighter>()
 
     for (participant in fight.participants) {
-        val sameEntity = GroupManager.fighters.filter { it.entity == participant.entity }
+        val sameEntityInFight = GroupManager.fighters.filter { it.entity == participant.entity }
+        val sameEntity = sameEntityInFight + WaitingList.groups.flatMap { it.fighters }.filter { it.entity == participant.entity }
         val pattern = Regex("^${Regex.escape(participant.name)} (\\d+)$")
         val highest = sameEntity.mapNotNull { pattern.matchEntire(it.name.value)?.groupValues?.get(1)?.toIntOrNull() }.maxOrNull() ?: 0
         val firstNumber = maxOf(highest, sameEntity.size) + 1
         val numbered = firstNumber > 1 || (totals[participant.entity] ?: participant.count) > 1
         val newFighters = fightersOf(participant, firstNumber, numbered)
 
-        val group = resolveReinforcementGroup(participant, fight, sameEntity)
+        val group = resolveReinforcementGroup(participant, fight, sameEntityInFight)
         newFighters.forEach { fighter ->
             group.addFighter(fighter)
             FightLog.joined(fighter)

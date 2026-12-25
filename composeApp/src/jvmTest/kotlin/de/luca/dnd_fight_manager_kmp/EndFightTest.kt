@@ -125,4 +125,24 @@ class EndFightTest {
         GroupManager.currentRound = 2
         assertEquals(7, fightResult("x", true, false, emptyMap()).rounds)
     }
+
+    @Test
+    fun waitingFightersAreExcludedFromFightResultAndOutcomes() {
+        startFight(
+            Fight(
+                "Überfall",
+                listOf(
+                    Participant(EntityRef("1", "/p"), "Mira", "PC", null, team = 0, stats = CombatStats(maxHp = 20)),
+                    Participant(EntityRef("2", "/p"), "Wache", "NPC", null, team = 1, stats = CombatStats(maxHp = 15))
+                ),
+                projectPath = "/p",
+                teams = listOf(Team("Helden", "#FF0000"), Team("Reserve", "#0000FF", isWaiting = true))
+            )
+        )
+        assertEquals(1, WaitingList.count)
+        assertTrue(fightersWithOutcome().isEmpty())
+        val result = fightResult("Überfall", true, false, emptyMap())
+        assertEquals(listOf("Mira"), result.fighters.map { it.name })
+        assertTrue(result.outcomes.isEmpty())
+    }
 }
