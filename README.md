@@ -11,6 +11,7 @@ A Desktop application built with **Kotlin Multiplatform** and **Compose Multipla
 - **Multi-Target Actions:** Apply damage (full, half, or double), healing, temporary HP, or conditions to several fighters at once in a single undoable step.
 - **Damage & Healing Sums:** Type sums like `8+5+3` directly into damage and healing fields; the action button previews the total.
 - **Saved Conditions:** Save frequently used custom conditions with optional durations across fights.
+- **Condition Effects:** Conditions can deal damage or heal automatically at the start or end of each turn (or prompt to roll), with color-coded chips and undo support.
 - **Fighter Counters:** Add up to 6 custom counters per fighter (with optional maximum and automatic per-turn refill), saved with fights and templates.
 - **Death Saving Throws:** Characters at 0 HP show clickable success/failure death save markers ("stabil" / "tot") that reset on healing and restore on undo.
 - **Messages & Visual Feedback:** HP buttons flash red or green on change, and short status messages report multi-target actions, fallen fighters, ending conditions, undos, and save results.

@@ -246,7 +246,7 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
             fighter.conditions.value.forEach { condition ->
                 val remaining = condition.remaining(isTurnOver)
                 // Shown as over for one round, so nobody misses it
-                if(remaining == null || remaining >= 0) conditionChip(condition.name, remaining) {
+                if(remaining == null || remaining >= 0) conditionChip(condition, remaining) {
                     FightLog.removeCondition(fighter, condition)
                 }
             }
@@ -308,20 +308,34 @@ private fun deathSavesRow(saves: DeathSaves, onChange: (DeathSaves) -> Unit, onS
     }
 }
 
+internal fun effectLabel(effect: ConditionEffect): String {
+    val sign = if (effect.isHealing) "+" else "−"
+    val value = effect.amount?.toString() ?: "?"
+    val whenText = if (effect.atEnd) ", Ende" else ""
+    return "($sign$value$whenText)"
+}
+
 @Composable
-private fun conditionChip(name: String, remaining: Int?, onRemove: () -> Unit) {
+private fun conditionChip(condition: Condition, remaining: Int?, onRemove: () -> Unit) {
     val isOver = remaining == 0
+    val background = when {
+        isOver -> Color.Gray
+        condition.effect?.isHealing == false -> Color(0xFFC62828)
+        condition.effect?.isHealing == true -> Color(0xFF2E7D32)
+        else -> Color(0xFF5E4B8B)
+    }
     Row(
         Modifier
             .height(28.dp)
-            .background(if(isOver) Color.Gray else Color(0xFF5E4B8B), RoundedCornerShape(5.dp))
+            .background(background, RoundedCornerShape(5.dp))
             .padding(start = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         val time = if(isOver) " vorbei" else remaining?.let { " $it" }.orEmpty()
-        Text(name + time, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
+        val effect = condition.effect?.let { " ${effectLabel(it)}" }.orEmpty()
+        Text(condition.name + time + effect, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false))
         Box(Modifier.size(28.dp).clickable(onClick = onRemove), contentAlignment = Alignment.Center) {
-            Icon(Icons.Default.Close, contentDescription = "$name entfernen", tint = Color.White, modifier = Modifier.size(16.dp))
+            Icon(Icons.Default.Close, contentDescription = "${condition.name} entfernen", tint = Color.White, modifier = Modifier.size(16.dp))
         }
     }
 }

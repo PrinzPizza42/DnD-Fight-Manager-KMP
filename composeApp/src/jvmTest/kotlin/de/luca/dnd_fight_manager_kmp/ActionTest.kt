@@ -252,11 +252,18 @@ class ActionTest {
         UiDriver.run(content = { App(mutableStateOf("x")) }) {
             click("+ Zustand")
             waitForText("Zustand 1 1")
+            clickLast("Je Zug: nichts")
+            waitForText("Je Zug: Schaden")
+            waitForText("Zugbeginn")
             screenshot("action-12-saved-conditions")
-            for (label in listOf("Dauer in eigenen Zügen (leer = unbegrenzt)", "Eigener Zustand", "Hinzufügen", "Speichern")) {
+            for (label in listOf("Dauer in eigenen Zügen (leer = unbegrenzt)", "Je Zug: Schaden", "Zugbeginn", "Eigener Zustand", "Hinzufügen", "Speichern")) {
                 val b = boundsOf(label, index = if (label == "Speichern") 1 else 0)
                 assertTrue(b.bottom <= 563f && b.top >= 0f, "$label out of bounds: $b")
             }
+            val kindBounds = boundsOf("Je Zug: Schaden")
+            val whenBounds = boundsOf("Zugbeginn")
+            assertEquals(kindBounds.center.y, whenBounds.center.y, 4f)
+            assertTrue(whenBounds.right <= 784f, "Zugbeginn out of bounds: $whenBounds")
         }
     }
 
@@ -355,6 +362,59 @@ class ActionTest {
             assertEquals(damageBounds.center.y, tempBounds.center.y, 4f)
             assertEquals(damageBounds.center.y, sourceBounds.center.y, 4f)
             assertTrue(tempBounds.right < sourceBounds.left)
+        }
+    }
+
+    @Test
+    fun conditionEffectsCanBeEnteredShownInColorSavedAndReused() {
+        val a = fighter("A", hp = 20)
+        val b = fighter("B", hp = 20)
+        UiDriver.run(content = { App(mutableStateOf("x")) }) {
+            click("+ Zustand", index = 0)
+            clickLast("Je Zug: nichts")
+            waitForText("Je Zug: Schaden")
+            clickLast("Zahl")
+            type("5")
+            clickLast("Eigener Zustand")
+            type("Brennend")
+            clickLast("Speichern")
+            waitForText("Brennend (−5)")
+            clickLast("Hinzufügen")
+            waitFor("overlay closed") { !Overlay.isActive }
+
+            assertEquals(ConditionEffect(false, 5, false), a.conditions.value.single().effect)
+            waitForText("Brennend (−5)")
+            val chipBounds = boundsOf("Brennend (−5)")
+            val chipColor = colorAt(Offset(chipBounds.left - 3f, chipBounds.center.y))
+            assertEquals(0xFFC62828.toInt(), chipColor, "Expected red chip, got 0x${chipColor.toString(16)}")
+
+            // Use saved condition on B
+            click("+ Zustand", index = 1)
+            clickLast("Brennend (−5)")
+            waitFor("overlay closed") { !Overlay.isActive }
+            assertEquals(ConditionEffect(false, 5, false), b.conditions.value.single().effect)
+
+            // With Zugende: save and reuse
+            click("+ Zustand", index = 0)
+            clickLast("Je Zug: nichts")
+            clickLast("Zahl")
+            type("5")
+            clickLast("Zugbeginn")
+            waitForText("Zugende")
+            clickLast("Eigener Zustand")
+            type("Glut")
+            clickLast("Speichern")
+            waitForText("Glut (−5, Ende)")
+            clickLast("Hinzufügen")
+            waitFor("overlay closed") { !Overlay.isActive }
+
+            assertEquals(ConditionEffect(false, 5, true), a.conditions.value.last().effect)
+            waitForText("Glut (−5, Ende)")
+
+            click("+ Zustand", index = 1)
+            clickLast("Glut (−5, Ende)")
+            waitFor("overlay closed") { !Overlay.isActive }
+            assertEquals(ConditionEffect(false, 5, true), b.conditions.value.last().effect)
         }
     }
 }

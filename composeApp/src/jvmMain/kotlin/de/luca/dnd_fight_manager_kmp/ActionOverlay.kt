@@ -102,7 +102,20 @@ fun applyAmount(mode: ActionMode, source: Fighter?, amount: Int, targets: List<P
     }
 }
 
-fun applyCondition(name: String, turns: Int?, source: Fighter?, targets: List<Fighter>) {
+private enum class EffectKind(val label: String) {
+    NONE("Je Zug: nichts"),
+    DAMAGE("Je Zug: Schaden"),
+    HEAL("Je Zug: Heilung");
+
+    val next: EffectKind
+        get() = when (this) {
+            NONE -> DAMAGE
+            DAMAGE -> HEAL
+            HEAL -> NONE
+        }
+}
+
+fun applyCondition(name: String, turns: Int?, source: Fighter?, targets: List<Fighter>, effect: ConditionEffect? = null) {
     val cleanName = name.trim()
     if (cleanName.isEmpty()) return
     val sizeBefore = FightLog.entries.size
@@ -111,7 +124,7 @@ fun applyCondition(name: String, turns: Int?, source: Fighter?, targets: List<Fi
             val index = GroupManager.fighters.indexOfFirst { it === fighter }
             if (index < 0) return@forEach
             val isTurnOver = index < GroupManager.currentIndex
-            val condition = conditionFor(cleanName, turns, isTurnOver)
+            val condition = conditionFor(cleanName, turns, isTurnOver, effect = effect)
             FightLog.addCondition(fighter, condition, turns, source)
         }
     }
@@ -152,10 +165,14 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
     }
     var amount by remember { mutableStateOf("") }
     var turns by remember { mutableStateOf(TextFieldValue("")) }
+    var effectKind by remember { mutableStateOf(EffectKind.NONE) }
+    var effectAmount by remember { mutableStateOf("") }
+    var effectAtEnd by remember { mutableStateOf(false) }
     var ownName by remember { mutableStateOf(TextFieldValue("")) }
     var editingSaved by remember { mutableStateOf(false) }
     var showTargetError by remember { mutableStateOf(false) }
     val amountFocus = remember { FocusRequester() }
+    val effectAmountFocus = remember { FocusRequester() }
     val ownNameFocus = remember { FocusRequester() }
     val scope = LocalAppScope.current
 
@@ -206,7 +223,13 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
         Overlay.closeOverlay()
     }
 
-    fun submitCondition(name: String, defaultTurns: Int? = null) {
+    fun chosenEffect(): ConditionEffect? = when (effectKind) {
+        EffectKind.NONE -> null
+        EffectKind.DAMAGE -> ConditionEffect(false, sumOf(effectAmount)?.takeIf { it > 0 }, effectAtEnd)
+        EffectKind.HEAL -> ConditionEffect(true, sumOf(effectAmount)?.takeIf { it > 0 }, effectAtEnd)
+    }
+
+    fun submitCondition(name: String, defaultTurns: Int? = null, defaultEffect: ConditionEffect? = null) {
         if (activeTargets.isEmpty()) {
             showTargetError = true
             return
@@ -217,7 +240,8 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
             return
         }
         val duration = turns.text.toIntOrNull()?.takeIf { it > 0 } ?: defaultTurns
-        applyCondition(clean, duration, currentSource, activeTargets)
+        val effect = chosenEffect() ?: defaultEffect
+        applyCondition(clean, duration, currentSource, activeTargets, effect)
         Overlay.closeOverlay()
     }
 
@@ -400,6 +424,25 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
                         Modifier.fillMaxWidth()
                     ) {}
 
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        smallButton(effectKind.label) { effectKind = effectKind.next }
+                        if (effectKind != EffectKind.NONE) {
+                            amountField(
+                                value = effectAmount,
+                                onValueChange = { effectAmount = it },
+                                focusRequester = effectAmountFocus,
+                                onEnter = { if (ownName.text.isNotBlank()) submitCondition(ownName.text) },
+                                onEscape = Overlay::closeOverlay,
+                                width = 60.dp
+                            )
+                            smallButton(if (effectAtEnd) "Zugende" else "Zugbeginn") { effectAtEnd = !effectAtEnd }
+                        }
+                    }
+
                     val condScroll = rememberScrollState()
                     val saved = SavedConditions.all.orEmpty()
                     if (saved.isEmpty() && editingSaved) editingSaved = false
@@ -432,13 +475,17 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
                                     verticalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
                                     saved.forEach { item ->
-                                        val base = if (item.turns != null) "${item.name} ${item.turns}" else item.name
+                                        val base = listOfNotNull(
+                                            item.name,
+                                            item.turns?.toString(),
+                                            item.effect?.let(::effectLabel)
+                                        ).joinToString(" ")
                                         val label = if (editingSaved) "$base ✕" else base
                                         smallButton(label) {
                                             if (editingSaved) {
                                                 scope.launch { SavedConditions.remove(item) }
                                             } else {
-                                                submitCondition(item.name, defaultTurns = item.turns)
+                                                submitCondition(item.name, defaultTurns = item.turns, defaultEffect = item.effect)
                                             }
                                         }
                                     }
@@ -502,7 +549,7 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
                                 ownNameFocus.requestFocus()
                             } else {
                                 val duration = turns.text.toIntOrNull()?.takeIf { it > 0 }
-                                scope.launch { SavedConditions.add(SavedCondition(clean, duration)) }
+                                scope.launch { SavedConditions.add(SavedCondition(clean, duration, chosenEffect())) }
                             }
                         }
                     }
