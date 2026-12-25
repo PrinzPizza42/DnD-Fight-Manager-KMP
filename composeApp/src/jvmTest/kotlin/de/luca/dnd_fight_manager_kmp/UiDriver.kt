@@ -96,10 +96,10 @@ class UiDriver private constructor(private val scene: ComposeScene, private val 
     }
 
     /** Renders in between, because shortcuts here are states that a LaunchedEffect has to see. */
-    suspend fun press(key: Key, alt: Boolean = false) {
-        scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyDown, isAltPressed = alt))
+    suspend fun press(key: Key, alt: Boolean = false, shift: Boolean = false) {
+        scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyDown, isAltPressed = alt, isShiftPressed = shift))
         frames(4)
-        scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyUp, isAltPressed = alt))
+        scene.sendKeyEvent(KeyEvent(key, KeyEventType.KeyUp, isAltPressed = alt, isShiftPressed = shift))
         frames()
     }
 

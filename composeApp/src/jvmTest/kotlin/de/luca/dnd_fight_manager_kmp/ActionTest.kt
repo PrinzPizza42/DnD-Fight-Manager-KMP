@@ -296,6 +296,32 @@ class ActionTest {
     }
 
     @Test
+    fun shiftEnterHealsInFighterListAndActionOverlay() {
+        val ork = fighter("Ork", hp = 10, maxHp = 20)
+        UiDriver.run(content = { App(mutableStateOf("x")) }) {
+            click("Zahl")
+            type("5")
+            press(Key.Enter, shift = true)
+            waitForText("TP 15/20")
+            assertEquals(15, ork.stats.value.hp)
+
+            click("Zahl")
+            type("5")
+            press(Key.Enter)
+            waitForText("TP 10/20")
+            assertEquals(10, ork.stats.value.hp)
+
+            press(Key.A, alt = true)
+            clickLast("Ork")
+            waitForText("Ziele (1)")
+            type("4")
+            press(Key.Enter, shift = true)
+            waitFor("overlay closed") { !Overlay.isActive }
+            assertEquals(14, ork.stats.value.hp)
+        }
+    }
+
+    @Test
     fun giveTempHpKeepsHigherValueRecordsNoteAndUndoes() {
         val mira = fighter("Mira", hp = 20)
         val a = fighter("A", hp = 20)

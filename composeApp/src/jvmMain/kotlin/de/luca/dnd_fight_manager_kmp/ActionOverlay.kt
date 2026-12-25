@@ -182,7 +182,7 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
         refocusAmount()
     }
 
-    fun submitAmount() {
+    fun submitAmount(mode: ActionMode = activeMode) {
         if (activeTargets.isEmpty()) {
             showTargetError = true
             return
@@ -192,7 +192,7 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
             amountFocus.requestFocus()
             return
         }
-        if (activeMode == ActionMode.TEMP_HP) {
+        if (mode == ActionMode.TEMP_HP) {
             val sizeBefore = FightLog.entries.size
             FightLog.giveTempHp(activeTargets, number, currentSource)
             if (FightLog.entries.size > sizeBefore && activeTargets.size >= 2) {
@@ -201,7 +201,7 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
                 if (text != null) Notices.show(text, action = entry.action)
             }
         } else {
-            applyAmount(activeMode, currentSource, number, activeTargets.map { it to (selected[it.id] ?: Share.FULL) })
+            applyAmount(mode, currentSource, number, activeTargets.map { it to (selected[it.id] ?: Share.FULL) })
         }
         Overlay.closeOverlay()
     }
@@ -372,12 +372,15 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
                             value = amount,
                             onValueChange = { amount = it },
                             focusRequester = amountFocus,
-                            onEnter = ::submitAmount,
+                            onEnter = { submitAmount() },
+                            onShiftEnter = {
+                                submitAmount(if (activeMode == ActionMode.DAMAGE || activeMode == ActionMode.HEAL) ActionMode.HEAL else activeMode)
+                            },
                             onEscape = Overlay::closeOverlay,
                             width = 130.dp
                         )
                         Button(
-                            onClick = ::submitAmount,
+                            onClick = { submitAmount() },
                             colors = ButtonDefaults.buttonColors(contentColor = Color.White)
                         ) {
                             val label = when (activeMode) {

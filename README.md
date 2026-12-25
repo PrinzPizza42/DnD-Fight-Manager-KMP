@@ -52,6 +52,7 @@ A Desktop application built with **Kotlin Multiplatform** and **Compose Multipla
 | **Alt + Shift + Backspace / Delete** | Delete EVERYTHING (with confirmation) |
 | **Arrow Left / Up** | Previous fighter |
 | **Arrow Right / Down** | Next fighter |
+| **Enter / Shift + Enter in field "Zahl"** | Damage / Heal |
 | **Esc** | Close active menu / popup |
 
 ## Technology Stack

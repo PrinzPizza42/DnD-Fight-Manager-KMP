@@ -553,6 +553,7 @@ object Overlay {
                         "Alt + Shift + Backspace / Delete" to "ALLES löschen (Bestätigung)",
                         "Pfeil Links / Oben" to "Vorheriger Kämpfer",
                         "Pfeil Rechts / Unten" to "Nächster Kämpfer",
+                        "Enter / Shift + Enter im Feld \"Zahl\"" to "Schaden / Heilen",
                         "Esc" to "Menü / Popup schließen"
                     )
 

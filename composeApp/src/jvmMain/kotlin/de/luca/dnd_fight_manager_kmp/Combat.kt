@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isShiftPressed
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
@@ -193,7 +194,13 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
                 chosen = null
                 menuFocusRequester.requestFocus()
             }
-            amountField(amount, { amount = it }, amountFocus, onEnter = { use(FightEventKind.DAMAGE, CombatStats::damage) })
+            amountField(
+                amount,
+                { amount = it },
+                amountFocus,
+                onEnter = { use(FightEventKind.DAMAGE, CombatStats::damage) },
+                onShiftEnter = { use(FightEventKind.HEALING, CombatStats::heal) }
+            )
             smallButton("Schaden") { use(FightEventKind.DAMAGE, CombatStats::damage) }
             smallButton("Heilen") { use(FightEventKind.HEALING, CombatStats::heal) }
             if(amount.isNotEmpty()) sourceButton(source) { chosen = Source(it) }
@@ -342,6 +349,7 @@ internal fun amountField(
     onValueChange: (String) -> Unit,
     focusRequester: FocusRequester,
     onEnter: () -> Unit,
+    onShiftEnter: () -> Unit = onEnter,
     onEscape: () -> Unit = { menuFocusRequester.requestFocus() },
     width: Dp = 50.dp
 ) {
@@ -356,7 +364,12 @@ internal fun amountField(
             .border(1.dp, Color.Gray, RoundedCornerShape(5.dp))
             .onPreviewKeyEvent { event ->
                 when(event.key) {
-                    Key.Enter, Key.NumPadEnter -> { if(event.type == KeyEventType.KeyDown) onEnter(); true }
+                    Key.Enter, Key.NumPadEnter -> {
+                        if(event.type == KeyEventType.KeyDown) {
+                            if(event.isShiftPressed) onShiftEnter() else onEnter()
+                        }
+                        true
+                    }
                     Key.Escape -> { if(event.type == KeyEventType.KeyDown) onEscape(); true }
                     else -> false
                 }
