@@ -341,6 +341,11 @@ fun extraMenusPopup() {
             scope.launch { dungeonMasterLink.requestFighters() }
         }
     }
+    LaunchedEffect(KeyBinds.waitingList.value) {
+        if(KeyBinds.waitingList.value && !Overlay.isActive) {
+            showWaitingListOverlay()
+        }
+    }
     LaunchedEffect(KeyBinds.followInfos.value) {
         if(KeyBinds.followInfos.value && !Overlay.isActive) {
             scope.launch { dungeonMasterLink.toggleFollowing() }
@@ -370,92 +375,113 @@ fun extraMenusPopup() {
                 expanded.value = false
             }
         ) {
+            // Fit all entries in the default window without scrolling
+            val itemModifier = Modifier.height(40.dp)
             // Help
             DropdownMenuItem(
+                modifier = itemModifier,
                 onClick = {
                     Overlay.showHotkeysOverlay()
                     expanded.value = false
                 }
             ) {
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier
                             .fillMaxHeight()
                             .width(15.dp)
                             .background(Color.White, RoundedCornerShape(4.dp))
-                            .padding(vertical = 20.dp)
                     )
                     Text(modifier = Modifier.padding(5.dp), text = "Hotkeys")
                 }
             }
             // Fight log
             DropdownMenuItem(
+                modifier = itemModifier,
                 onClick = {
                     showFightLogOverlay()
                     expanded.value = false
                 }
             ) {
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier
                             .fillMaxHeight()
                             .width(15.dp)
                             .background(Color.White, RoundedCornerShape(4.dp))
-                            .padding(vertical = 20.dp)
                     )
                     Text(modifier = Modifier.padding(5.dp), text = "Verlauf und Rundennotiz")
                 }
             }
             // End fight
             DropdownMenuItem(
+                modifier = itemModifier,
                 onClick = {
                     showEndFightOverlay(scope)
                     expanded.value = false
                 }
             ) {
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier
                             .fillMaxHeight()
                             .width(15.dp)
                             .background(Color.White, RoundedCornerShape(4.dp))
-                            .padding(vertical = 20.dp)
                     )
                     Text(modifier = Modifier.padding(5.dp), text = "Kampf beenden")
                 }
             }
             // Add fighters from Dungeon Master Manager
             DropdownMenuItem(
+                modifier = itemModifier,
                 onClick = {
                     expanded.value = false
                     scope.launch { dungeonMasterLink.requestFighters() }
                 }
             ) {
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier
                             .fillMaxHeight()
                             .width(15.dp)
                             .background(Color.White, RoundedCornerShape(4.dp))
-                            .padding(vertical = 20.dp)
                     )
                     Text(modifier = Modifier.padding(5.dp), text = "Kämpfer aus DMM hinzufügen")
                 }
             }
+            // Waiting list
+            DropdownMenuItem(
+                modifier = itemModifier,
+                onClick = {
+                    expanded.value = false
+                    showWaitingListOverlay()
+                }
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Box(
+                        Modifier
+                            .fillMaxHeight()
+                            .width(15.dp)
+                            .background(Color.White, RoundedCornerShape(4.dp))
+                    )
+                    val label = if (WaitingList.count > 0) "Warteliste (${WaitingList.count})" else "Warteliste"
+                    Text(modifier = Modifier.padding(5.dp), text = label)
+                }
+            }
             // Infos follow the turn
             DropdownMenuItem(
+                modifier = itemModifier,
                 onClick = {
                     expanded.value = false
                     scope.launch { dungeonMasterLink.toggleFollowing() }
                 }
             ) {
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier
                             .fillMaxHeight()
                             .width(15.dp)
                             .background(Color.White, RoundedCornerShape(4.dp))
-                            .padding(vertical = 20.dp)
                     )
                     Text(
                         modifier = Modifier.padding(5.dp),
@@ -465,72 +491,72 @@ fun extraMenusPopup() {
             }
             // Copy Fighter
             DropdownMenuItem(
+                modifier = itemModifier,
                 onClick = {
                     showCopyFighterPopup.value = true
                     expanded.value = false
                 }
             ) {
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier
                             .fillMaxHeight()
                             .width(15.dp)
                             .background(Color.White, RoundedCornerShape(4.dp))
-                            .padding(vertical = 20.dp)
                     )
                     Text(modifier = Modifier.padding(5.dp), text = "Kämpfer kopieren")
                 }
             }
             // Notepad
             DropdownMenuItem(
+                modifier = itemModifier,
                 onClick = {
                     showNotepadPopup.value = true
                     expanded.value = false
                 }
             ) {
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier
                             .fillMaxHeight()
                             .width(15.dp)
                             .background(Color.White, RoundedCornerShape(4.dp))
-                            .padding(vertical = 20.dp)
                     )
                     Text(modifier = Modifier.padding(5.dp), text = "Notizen öffnen")
                 }
             }
             // Templates
             DropdownMenuItem(
+                modifier = itemModifier,
                 onClick = {
                     showTemplatesPopup.value = true
                     expanded.value = false
                 }
             ) {
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier
                             .fillMaxHeight()
                             .width(15.dp)
                             .background(Color.White, RoundedCornerShape(4.dp))
-                            .padding(vertical = 20.dp)
                     )
                     Text(modifier = Modifier.padding(5.dp), text = "Templates verwalten")
                 }
             }
             // Clear all
             DropdownMenuItem(
+                modifier = itemModifier,
                 onClick = {
                     expanded.value = false
                     Overlay.showDeleteEverythingOverlay()
                 }
             ) {
-                Row {
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Box(
                         Modifier
                             .fillMaxHeight()
                             .width(15.dp)
                             .background(Color.White, RoundedCornerShape(4.dp))
-                            .padding(vertical = 20.dp)
                     )
                     Text(modifier = Modifier.padding(5.dp), text = "Kämpfer- und Gruppenliste leeren")
                 }

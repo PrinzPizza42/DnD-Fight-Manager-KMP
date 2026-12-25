@@ -25,6 +25,7 @@ A Desktop application built with **Kotlin Multiplatform** and **Compose Multipla
 - **Fighter Cloning:** Quickly copy existing fighters to manage swarms or groups of identical enemies.
 - **Fights from the Dungeon Master Manager:** "Start fight" in that app opens the fight here, with one group per monster or NPC. "Infos" on a fighter shows its notes, image and PDF in that app. "Kampf beenden" sends a log and the remaining HP of NPCs and monsters back, after you confirmed what to keep. The exchange format is in `Exchange.kt`, which is identical in both projects.
 - **Reinforcements & Prepared Fights:** Request more fighters from the Dungeon Master Manager during a running fight (Alt+D) or open prepared fights directly from the Load window.
+- **Waiting List:** Keep prepared fighters waiting outside the fight (Alt+W), set their initiative in advance, and bring them in individually or by team.
 - **Turn-Following Infos:** Toggle "Infos folgen dem Zug" (Alt+I) to keep an entity window in the Dungeon Master Manager updated to whoever has the turn.
 - **Templates Management:** Create, manage, and utilize fighter templates to quickly add pre-configured fighters to any encounter.
 
@@ -40,6 +41,7 @@ A Desktop application built with **Kotlin Multiplatform** and **Compose Multipla
 | **Alt + E** | Show the current fighter in the Dungeon Master Manager |
 | **Alt + K** | End the fight and send the result to the Dungeon Master Manager |
 | **Alt + D** | Add fighters from the Dungeon Master Manager |
+| **Alt + W** | Open waiting list |
 | **Alt + I** | Toggle "Infos folgen dem Zug" |
 | **Alt + R** | Open fight log and add round note |
 | **Alt + Z** | Undo last change |
