@@ -390,4 +390,24 @@ class NoticeTest {
             assertEquals(listOf("Runde 2: Wachen kommen"), Notices.all.map { it.text })
         }
     }
+
+    @Test
+    fun effectsApplyAgainAfterSettingRoundBack() {
+        fighter("A", hp = 100)
+        val b = fighter("B", hp = 100)
+        b.conditions.value = listOf(
+            Condition("Brennend", null, ConditionEffect(false, 5, atEnd = false)),
+            Condition("Glut", null, ConditionEffect(false, 1, atEnd = true))
+        )
+
+        repeat(8) { advanceTurn() }
+        assertEquals(5, GroupManager.currentRound)
+        assertEquals(76, b.stats.value.hp)
+
+        repeat(4) { GroupManager.previousRound() }
+        assertEquals(1, GroupManager.currentRound)
+
+        repeat(4) { advanceTurn() }
+        assertEquals(64, b.stats.value.hp)
+    }
 }

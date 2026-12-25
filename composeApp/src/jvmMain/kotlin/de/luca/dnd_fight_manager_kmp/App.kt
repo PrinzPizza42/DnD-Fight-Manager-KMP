@@ -994,7 +994,7 @@ fun currentFighterManagement() {
 fun currentRoundManagement() {
     Text("Runden")
     IconButton(
-        onClick = { if(currentRound > 1) currentRound-- },
+        onClick = { GroupManager.previousRound() },
         content = { Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowLeft,
             contentDescription = "Zurück"

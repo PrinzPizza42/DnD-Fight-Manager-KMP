@@ -65,6 +65,16 @@ object GroupManager {
         } while (isAnyoneLeft && fighters.getOrNull(currentIndex)?.isDefeated == true)
     }
 
+    /** Only for the arrow at "Runden". Effects of conditions happen again from here on, unlike after [previousTurn]. */
+    fun previousRound() {
+        if (currentRound <= 1) return
+        currentRound--
+        (fighters + WaitingList.groups.flatMap { it.fighters }).forEach {
+            it.beginEffectsRound = minOf(it.beginEffectsRound, currentRound - 1)
+            it.endEffectsRound = minOf(it.endEffectsRound, currentRound - 1)
+        }
+    }
+
     @OptIn(ExperimentalUuidApi::class)
     val freeGroup = mutableStateOf(Group(name=mutableStateOf("Keine"), color=mutableStateOf(Color.White)))
     val fighters = getAllFighters()

@@ -116,7 +116,7 @@ Fighters are prepared before the fight without taking part. During the fight the
   - Check: `./check.sh NoticeTest`, then `./check.sh`
   - Commit: "Open the waiting list from a round event"
 
-- [ ] 7. Effects happen again after setting the round back (found in the review, stay on `waiting-list`)
+- [x] 7. Effects happen again after setting the round back (found in the review, stay on `waiting-list`)
   - Problem: fighters remember the last round in which their effects were applied. After setting "Runden" back to 1 with its arrow, for example to fight again with the same fighters, effects do nothing until the old round is reached.
   - Change: `GroupManager.kt`, below `previousTurn`, which stays as it is:
     ```kotlin
