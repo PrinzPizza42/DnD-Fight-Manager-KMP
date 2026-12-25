@@ -359,4 +359,35 @@ class NoticeTest {
         advanceTurn()
         assertEquals(15, solo.stats.value.hp)
     }
+
+    @Test
+    fun roundEventOffersWaitingListButtonOnlyWhenSomeoneWaitsAndKeepsMessage() {
+        fighter("A")
+        GroupManager.notepad = "Runde 2: Wachen kommen"
+
+        // Nobody waits -> no button
+        advanceTurn()
+        assertEquals(2, GroupManager.currentRound)
+        assertNull(Notices.all.single().button)
+
+        // Someone waits -> button opens waiting list and keeps the message
+        clear()
+        fighter("A")
+        GroupManager.notepad = "Runde 2: Wachen kommen"
+        WaitingList.add("Wachen", Color(0xFF3B82F6), listOf(Fighter(mutableStateOf("Wache 1"))))
+
+        advanceTurn()
+        val notice = Notices.all.single()
+        assertEquals("Runde 2: Wachen kommen", notice.text)
+        assertEquals("Warteliste", notice.button?.label)
+        assertEquals(false, notice.button?.closes)
+
+        UiDriver.run(content = { App(mutableStateOf("x")) }) {
+            waitForText("Runde 2: Wachen kommen")
+            clickLast("Warteliste")
+            waitFor("waiting list opened") { Overlay.isActive }
+            waitForText("Wache 1")
+            assertEquals(listOf("Runde 2: Wachen kommen"), Notices.all.map { it.text })
+        }
+    }
 }

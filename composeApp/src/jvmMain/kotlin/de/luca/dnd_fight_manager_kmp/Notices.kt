@@ -113,7 +113,10 @@ internal fun eventsOf(notes: String, round: Int): List<String> {
 
 fun showRoundEvents(round: Int) {
     val events = eventsOf(GroupManager.notepad, round)
-    if (events.isNotEmpty()) Notices.show(events.joinToString("\n"), isSticky = true)
+    if (events.isNotEmpty()) {
+        val button = if (WaitingList.count > 0) NoticeButton("Warteliste", onClick = ::showWaitingListOverlay, closes = false) else null
+        Notices.show(events.joinToString("\n"), isSticky = true, button = button)
+    }
 }
 
 private fun applyEffects(fighter: Fighter, atEnd: Boolean) {
