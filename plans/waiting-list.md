@@ -13,15 +13,17 @@ Fighters are prepared before the fight without taking part. During the fight the
 ```
  Warteliste                                  [X]
  [#] Wachen (3)               [Alle dazuholen]
-     Goblin 3   TP 7  RK 15   [Dazuholen]
-     Goblin 4   TP 7  RK 15   [Dazuholen]
-     Hauptmann  TP 40 RK 17   [Dazuholen]
+     Goblin 3   TP 7  RK 15  Init. [12] [Dazuholen]
+     Goblin 4   TP 7  RK 15  Init. [12] [Dazuholen]
+     Hauptmann  TP 40 RK 17  Init. [ 0] [Dazuholen]
  [Aus dem Kampf auf die Warteliste]
 ```
 
 - "Warteliste (3)" in "Extra Funktionen", below "Kämpfer aus DMM hinzufügen", or Alt+W. Without fighters it says "Warteliste".
 - **Joining**: like reinforcements: at the end of the list, whoever has the turn keeps it, message "Dazugekommen: Goblin 3, Goblin 4", recorded as "kommt dazu". They join the group with the name of their team, or a new one in its color. The window stays open while someone is waiting, otherwise it closes.
 - **"Aus dem Kampf auf die Warteliste"** opens a menu with all fighters. Whoever is chosen leaves the fight and waits with HP, conditions and counters. This is for fights without the other app, for someone who flees and may return, and for a wrong click on "Dazuholen". Undo brings them back into the fight.
+- **Initiative** can be entered here at any time. It is saved, and the fighter still has it after joining. The user then sorts with Alt+O, which keeps the turn.
+- **Round events**: if someone is waiting when the message of a round event appears ("Runde 3: Wachen kommen"), it has the button "Warteliste", which opens the list. The message stays until it is closed.
 - Empty list: "Niemand wartet. Im Dungeon Master Manager kannst du beim Vorbereiten ein Team auf \"Kommt später dazu\" stellen."
 - The list is saved with the fight and by the automatic backup. "Kämpfer- und Gruppenliste leeren", loading and a new fight empty it.
 - Conditions with a duration keep running while waiting.
@@ -29,8 +31,8 @@ Fighters are prepared before the fight without taking part. During the fight the
 
 ## Not included
 
-- No joining by itself in a certain round. The line "Runde 3: Wachen kommen" in the notes reminds of it.
-- No initiative and no sorting: that is done by the user after joining, as with reinforcements.
+- No joining by itself in a certain round. The message of the round event reminds of it and opens the list.
+- No rolling of initiative and no sorting by itself: the group has its own rules for that.
 - No deleting from the list. Whoever does not join is not in the result, so players do not see them in the log.
 
 ## Decisions
@@ -100,19 +102,19 @@ Fighters are prepared before the fight without taking part. During the fight the
 
 - [ ] 5. The window
   - Change: `WaitingList.kt`: `fun showWaitingListOverlay()` with `combatOverlay("Warteliste")`. The list scrolls with `heightIn(max = 340.dp)` and a scrollbar. "Aus dem Kampf auf die Warteliste" is a menu like in `sourceButton`, disabled without fighters.
+  - Initiative: `textFieldInt` with a width of 60 dp, like in `Fighter.paintListElement`, with `remember(fighter.id)` for its state, so it stays at the right fighter when others leave the list. In front of it the text "Init.". The name takes the remaining width and is cut off with "…".
   - Menu item and Alt+W (recipe in `AGENTS.md`), only if `!Overlay.isActive`. Search `App.kt` for `requestFighters` to find all places.
   - `showDeleteEverythingOverlay`: the text becomes "(Kämpfer, Gruppen und Warteliste)".
-  - Test: `UiDriver`: Alt+W shows the text for the empty list. Two groups: "Dazuholen" for one, "Alle dazuholen" for the rest: the window is closed, all are in the fight. Screenshot with 12 waiting fighters in the default window: the button at the bottom is visible.
+  - Test: `UiDriver`: Alt+W shows the text for the empty list. Two groups: "Dazuholen" for one, "Alle dazuholen" for the rest: the window is closed, all are in the fight. Two waiting, 12 typed for the second, bring in the first: the second still shows 12, and has `initiative` 12 after joining and after saving and loading. Screenshot with 12 waiting fighters in the default window: the button at the bottom is visible.
   - README: one line, and Alt+W in the table.
   - Check: `./check.sh WaitingListTest`, then `./check.sh`
   - Commit: "Bring in fighters from the waiting list"
 
-## Ideas
-
-Not agreed, do not build:
-
-- A button "Warteliste" in the message of a round event if someone is waiting.
-- Initiative can be entered in the waiting list, so it is already there when they join.
+- [ ] 6. Open it from the message of a round event
+  - Change: `Notices.kt`, `showRoundEvents`: if `WaitingList.count > 0`, pass `button = NoticeButton("Warteliste", closes = false, onClick = ::showWaitingListOverlay)`. `NoticeButton` comes from `plans/condition-effects.md`, step 2. If it is missing, stop: the branch started from the wrong place.
+  - Test: `NoticeTest`: notes "Runde 2: Wachen kommen", someone waits, `advanceTurn` into round 2: the message has the button. Nobody waits: no button. `UiDriver`: a click opens the list, and the message is still there.
+  - Check: `./check.sh NoticeTest`, then `./check.sh`
+  - Commit: "Open the waiting list from a round event"
 
 ## Risks
 
@@ -121,4 +123,4 @@ Not agreed, do not build:
 ## Done when
 
 - [ ] `./check.sh` passes in both repos, both on `waiting-list`
-- [ ] Click through by the user, after the other plan is finished: prepare a fight with a waiting team, start it, bring in one and then all, send one away, undo, save, "Fortsetzen".
+- [ ] Click through by the user, after the other plan is finished: prepare a fight with a waiting team, start it, open the list from a round event, enter initiative, bring in one and then all, sort, send one away, undo, save, "Fortsetzen".

@@ -12,7 +12,7 @@ Four small changes: windows open without the slow blur, Shift+Enter heals instea
 
 - **Blur**: the fight behind an open window is no longer blurred. The dark layer in front of it stays.
 - **Shift+Enter** in the field "Zahl" of a fighter heals, Enter still damages. In the window "Aktion" the same applies in the modes "Schaden" and "Heilen": Shift+Enter always heals. In "Temp. TP" both keys give temporary HP.
-- **Events**: in the notes, a line that will remind the user has a yellow background. If its round has begun or is over, the background is gray. Lines that do not work ("Runde5: ...", "Runde 1: ...", nothing after the colon) stay unmarked, so the user sees the mistake.
+- **Events**: in the notes, a line that will remind the user has a light purple background, matching the purple of the app. If its round has begun or is over, the background is gray. Lines that do not work ("Runde5: ...", "Runde 1: ...", nothing after the colon) stay unmarked, so the user sees the mistake.
 - **Three successes**: the third green box opens the window "Drei Rettungswürfe geschafft" with the text "<Name> wiederbeleben?", a field "TP" containing 1, and the buttons "Wiederbeleben" and "Nur stabil".
   - Enter in the field is "Wiederbeleben". It heals by that number, is in "Verlauf" as healing and can be undone. Afterwards the three successes are there again, without the window.
   - "Nur stabil", Esc and the X only close the window. "stabil" is shown as before. A click on "stabil" opens the window again.
@@ -55,10 +55,10 @@ Four small changes: windows open without the slow blur, Shift+Enter heals instea
 - [ ] 3. Mark events in the notes
   - Change: `Notices.kt`: `private val EVENT_LINE = Regex("""^runde\s+(\d+)\s*:\s*(.+)$""", RegexOption.IGNORE_CASE)` and `internal fun eventIn(line: String): Pair<Int, String>?`: round and trimmed text, null if there is no match, the text is blank or the round is below 2. `eventsOf` uses it, so marking and reminding never differ.
   - Change: `App.kt`: the `OutlinedTextField` in `notepadContent` gets a `visualTransformation`. Read `currentRound` in the composable and `remember` the transformation with it as key. It returns `TransformedText(marked, OffsetMapping.Identity)`. `marked` is the unchanged text, with `SpanStyle(background, color)` from the start to the end of each line for which `eventIn` is not null.
-  - Colors: round above `currentRound`: background `0xFFFFE082`, text black. Otherwise background `0xFFE0E0E0`, text `Color.DarkGray`.
+  - Colors: round above `currentRound`: background `0xFFD1C4E9`, text black. Otherwise background `0xFFE0E0E0`, text `Color.DarkGray`.
   - Never insert or remove characters there: the cursor would jump. This was tried with the versions of this project and works.
   - Put the marking into `internal fun markEvents(text: AnnotatedString, currentRound: Int): AnnotatedString`, so it can be tested.
-  - Test: `NoticeTest`: "Runde 5: A\nRunde5: B\nRunde 1: C\nrunde 2 : D\nRunde 7:" in round 3: two spans, 0 to 10 yellow and the whole fourth line gray, text unchanged. `roundEventsParseCorrectlyAndTriggerOnlyWhenRoundAdvances` stays as it is.
+  - Test: `NoticeTest`: "Runde 5: A\nRunde5: B\nRunde 1: C\nrunde 2 : D\nRunde 7:" in round 3: two spans, 0 to 10 purple and the whole fourth line gray, text unchanged. `roundEventsParseCorrectlyAndTriggerOnlyWhenRoundAdvances` stays as it is.
   - Check: `./check.sh NoticeTest`, then `./check.sh`
   - Commit: "Mark recognised events in the notes"
 
