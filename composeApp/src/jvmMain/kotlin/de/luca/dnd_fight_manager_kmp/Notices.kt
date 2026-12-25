@@ -23,6 +23,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import de.luca.dnd_exchange.FightEventKind
 import de.luca.dnd_fight_manager_kmp.hotkeys.KeyBinds.menuFocusRequester
 import kotlinx.coroutines.delay
 import kotlin.uuid.ExperimentalUuidApi
@@ -115,7 +116,77 @@ fun showRoundEvents(round: Int) {
     if (events.isNotEmpty()) Notices.show(events.joinToString("\n"), isSticky = true)
 }
 
+private fun applyEffects(fighter: Fighter, atEnd: Boolean) {
+    if (fighter.isDefeated) return
+    val round = GroupManager.currentRound
+    if (atEnd) {
+        if (round <= fighter.endEffectsRound) return
+        fighter.endEffectsRound = round
+    } else {
+        if (round <= fighter.beginEffectsRound) return
+        fighter.beginEffectsRound = round
+    }
+    val matching = fighter.conditions.value.mapNotNull { condition ->
+        val effect = condition.effect ?: return@mapNotNull null
+        if (effect.atEnd != atEnd) return@mapNotNull null
+        val rem = condition.remaining(isTurnOver = false)
+        if (rem != null && rem <= 0) return@mapNotNull null
+        condition to effect
+    }
+    if (matching.isEmpty()) return
+
+    val hasHp = fighter.stats.value.hp != null
+    val (numbered, manual) = matching.partition { (_, effect) -> hasHp && effect.amount != null }
+
+    if (numbered.isNotEmpty()) {
+        val hpBefore = fighter.stats.value.hp
+        val applied = mutableListOf<String>()
+        FightLog.asOneAction {
+            for ((condition, effect) in numbered) {
+                val amount = effect.amount ?: continue
+                val stats = fighter.stats.value
+                val currentHp = stats.hp ?: continue
+                if (effect.isHealing) {
+                    val updated = stats.heal(amount)
+                    if (updated == stats) continue
+                    FightLog.changeStats(fighter, FightEventKind.HEALING, amount, updated, cause = condition.name)
+                    applied += "$amount geheilt (${condition.name})"
+                } else {
+                    if (currentHp == 0) continue
+                    val updated = stats.damage(amount)
+                    FightLog.changeStats(fighter, FightEventKind.DAMAGE, amount, updated, cause = condition.name)
+                    applied += "$amount Schaden (${condition.name})"
+                }
+            }
+        }
+        if (applied.isNotEmpty()) {
+            val fell = hpBefore != null && hpBefore > 0 && fighter.stats.value.hp == 0
+            val suffix = if (fell) " Bei 0 TP." else ""
+            Notices.show("${fighter.name.value}: ${applied.joinToString(", ")}$suffix", action = FightLog.undoable?.action)
+        }
+    }
+
+    if (manual.isNotEmpty()) {
+        val parts = manual.map { (condition, effect) ->
+            val kindText = when {
+                effect.amount != null && effect.isHealing -> "${effect.amount} Heilung"
+                effect.amount != null -> "${effect.amount} Schaden"
+                effect.isHealing -> "Heilung würfeln"
+                else -> "Schaden würfeln"
+            }
+            "$kindText (${condition.name})"
+        }
+        val mode = if (manual.all { it.second.isHealing }) ActionMode.HEAL else ActionMode.DAMAGE
+        Notices.show(
+            "${fighter.name.value}: ${parts.joinToString(", ")}",
+            button = NoticeButton("Eintragen", { showActionOverlay(null, mode, listOf(fighter)) }),
+            isForTurn = true
+        )
+    }
+}
+
 fun advanceTurn() {
+    Notices.all.filter { it.isForTurn }.forEach(Notices::close)
     val roundBefore = GroupManager.currentRound
     val activeBefore = GroupManager.fighters.mapIndexedNotNull { index, fighter ->
         if (fighter.isDefeated) return@mapIndexedNotNull null
@@ -123,6 +194,7 @@ fun advanceTurn() {
         val active = fighter.conditions.value.filter { (it.remaining(isTurnOver) ?: -1) > 0 }
         if (active.isEmpty()) null else fighter to active
     }
+    FightLog.currentFighter?.let { applyEffects(it, atEnd = true) }
     GroupManager.nextTurn()
     FightLog.currentFighter?.let { current ->
         if (current.counters.value.any { it.refills && it.max != null && it.value < it.max }) {
@@ -130,6 +202,7 @@ fun advanceTurn() {
                 if (c.refills && c.max != null) c.copy(value = c.max) else c
             }
         }
+        applyEffects(current, atEnd = false)
     }
     val ended = activeBefore.flatMap { (fighter, conditions) ->
         if (fighter.isDefeated) return@flatMap emptyList()

@@ -224,4 +224,139 @@ class NoticeTest {
             assertEquals(listOf("Bleibt"), Notices.all.map { it.text })
         }
     }
+
+    @Test
+    fun conditionEffectAppliesEachTurnOnceAndStopsWhenOver() {
+        fighter("A", hp = 20)
+        val b = fighter("B", hp = 20)
+        b.conditions.value = listOf(conditionFor("Brennend", 2, isTurnOver = false, effect = ConditionEffect(false, 5)))
+
+        advanceTurn()
+        assertEquals(15, b.stats.value.hp)
+        assertEquals(1, FightLog.entries.size)
+        assertEquals(listOf("B: 5 Schaden (Brennend)"), Notices.all.map { it.text })
+
+        GroupManager.previousTurn()
+        advanceTurn()
+        assertEquals(15, b.stats.value.hp)
+        assertEquals(1, FightLog.entries.size)
+
+        advanceTurn() // B -> A (round 2)
+        advanceTurn() // A -> B (round 2)
+        assertEquals(10, b.stats.value.hp)
+
+        advanceTurn() // B -> A (round 3), condition ends
+        advanceTurn() // A -> B (round 3), condition is over
+        assertEquals(10, b.stats.value.hp)
+        assertTrue((b.conditions.value.single().remaining(isTurnOver = false) ?: 0) <= 0)
+
+        FightLog.undo()
+        assertEquals(15, b.stats.value.hp)
+    }
+
+    @Test
+    fun multipleEffectsUndoTogetherAndLethalEffectKeepsTurn() {
+        fighter("A", hp = 20)
+        val b = fighter("B", hp = 10, maxHp = 20)
+        b.conditions.value = listOf(
+            Condition("Brennend", null, ConditionEffect(false, 5)),
+            Condition("Regeneration", null, ConditionEffect(true, 3))
+        )
+
+        advanceTurn()
+        assertEquals(8, b.stats.value.hp)
+        FightLog.undo()
+        assertEquals(10, b.stats.value.hp)
+
+        clear()
+        fighter("A", hp = 20)
+        val c = fighter("C", hp = 20, skip = true)
+        c.conditions.value = listOf(Condition("Feuer", null, ConditionEffect(false, 30)))
+
+        advanceTurn()
+        assertEquals(0, c.stats.value.hp)
+        assertTrue(Notices.all.any { "Bei 0 TP" in it.text })
+        assertSame(c, FightLog.currentFighter)
+    }
+
+    @Test
+    fun fullHpHealingRolledEffectsAndDefeatedFightersBehaveCorrectly() {
+        fighter("A", hp = 20)
+        val full = fighter("Full", hp = 20, maxHp = 20)
+        full.conditions.value = listOf(Condition("Regeneration", null, ConditionEffect(true, 10)))
+        val rolled = fighter("Rolled", hp = 20)
+        rolled.conditions.value = listOf(Condition("Brennend", null, ConditionEffect(false, null)))
+        val dead = fighter("Dead", hp = 0, maxHp = 10, skip = true)
+        dead.conditions.value = listOf(Condition("Regeneration", null, ConditionEffect(true, 5)))
+
+        advanceTurn() // -> Full
+        assertTrue(FightLog.entries.isEmpty())
+        assertTrue(Notices.all.isEmpty())
+
+        advanceTurn() // -> Rolled
+        assertTrue(FightLog.entries.isEmpty())
+        assertEquals(1, Notices.all.size)
+        assertEquals("Rolled: Schaden würfeln (Brennend)", Notices.all.single().text)
+        assertNotNull(Notices.all.single().button)
+        assertTrue(Notices.all.single().isForTurn)
+
+        advanceTurn() // -> A (Dead skipped); turn notice closed
+        assertTrue(Notices.all.isEmpty())
+        assertEquals(0, dead.stats.value.hp)
+    }
+
+    @Test
+    fun endOfTurnEffectsApplyBeforeNextTurnAndUndoSeparatelyFromNextBegin() {
+        val a = fighter("A", hp = 20)
+        val b = fighter("B", hp = 20)
+        a.conditions.value = listOf(conditionFor("Brennend", 1, isTurnOver = false, effect = ConditionEffect(false, 5, atEnd = true)))
+
+        advanceTurn()
+        assertEquals(15, a.stats.value.hp)
+        assertSame(b, FightLog.currentFighter)
+        assertEquals(0, a.conditions.value.single().remaining(isTurnOver = true))
+
+        GroupManager.previousTurn()
+        advanceTurn()
+        assertEquals(15, a.stats.value.hp)
+
+        // A with D5E and B with D3: two messages, two separate undo steps
+        clear()
+        val x = fighter("A", hp = 20)
+        val y = fighter("B", hp = 20)
+        x.conditions.value = listOf(Condition("Glut", null, ConditionEffect(false, 5, atEnd = true)))
+        y.conditions.value = listOf(Condition("Gift", null, ConditionEffect(false, 3, atEnd = false)))
+
+        advanceTurn()
+        assertEquals(15, x.stats.value.hp)
+        assertEquals(17, y.stats.value.hp)
+        assertEquals(2, Notices.all.size)
+
+        FightLog.undo()
+        assertEquals(20, y.stats.value.hp)
+        assertEquals(15, x.stats.value.hp)
+
+        FightLog.undo()
+        assertEquals(20, x.stats.value.hp)
+    }
+
+    @Test
+    fun lethalEndEffectAdvancesToNextAndSingleFighterGetsBothEffects() {
+        val a = fighter("A", hp = 5, maxHp = 5, skip = true)
+        val b = fighter("B", hp = 20)
+        a.conditions.value = listOf(Condition("Gift", null, ConditionEffect(false, 5, atEnd = true)))
+
+        advanceTurn()
+        assertEquals(0, a.stats.value.hp)
+        assertSame(b, FightLog.currentFighter)
+
+        clear()
+        val solo = fighter("Solo", hp = 20)
+        solo.conditions.value = listOf(
+            Condition("Anfang", null, ConditionEffect(false, 2, atEnd = false)),
+            Condition("Ende", null, ConditionEffect(false, 3, atEnd = true))
+        )
+        advanceTurn()
+        assertEquals(15, solo.stats.value.hp)
+    }
 }

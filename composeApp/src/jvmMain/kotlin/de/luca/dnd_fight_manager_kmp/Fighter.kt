@@ -73,6 +73,10 @@ data class Fighter(
     val isPlayer: Boolean get() = entityType == "PC"
     val isDefeated: Boolean get() = skipWhenDown.value && stats.value.hp == 0
 
+    /** So going back and forward does not apply effects twice. */
+    var beginEffectsRound = 0
+    var endEffectsRound = 0
+
     @OptIn(ExperimentalUuidApi::class)
     val id = Uuid.random()
 
