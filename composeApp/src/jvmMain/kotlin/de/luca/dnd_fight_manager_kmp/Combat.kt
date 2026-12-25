@@ -71,18 +71,36 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+/** Happens every turn. [amount] is null if it is rolled. */
+data class ConditionEffect(val isHealing: Boolean, val amount: Int?, val atEnd: Boolean = false)
+
 /**
  * Lasts until the end of the turn of its fighter in round [lastRound], or until it is removed if that is null.
  * The remaining time is calculated from the current turn, so going back a turn also brings it back.
  */
-data class Condition(val name: String, val lastRound: Int?)
+data class Condition(val name: String, val lastRound: Int?, val effect: ConditionEffect? = null)
 
 /** How many of its own turns the fighter still has to end. Null if there is no limit, 0 if it has just ended. */
 fun Condition.remaining(isTurnOver: Boolean, round: Int = GroupManager.currentRound): Int? =
     lastRound?.let { it - round + if(isTurnOver) 0 else 1 }
 
-fun conditionFor(name: String, turns: Int?, isTurnOver: Boolean, round: Int = GroupManager.currentRound) =
-    Condition(name, turns?.let { it + round - if(isTurnOver) 0 else 1 })
+fun conditionFor(name: String, turns: Int?, isTurnOver: Boolean, round: Int = GroupManager.currentRound, effect: ConditionEffect? = null) =
+    Condition(name, turns?.let { it + round - if(isTurnOver) 0 else 1 }, effect)
+
+private val EFFECT_FORMAT = Regex("([DH])(\\d*)(E?)")
+
+internal fun effectToText(effect: ConditionEffect): String =
+    (if (effect.isHealing) "H" else "D") + (effect.amount?.toString().orEmpty()) + if (effect.atEnd) "E" else ""
+
+internal fun effectFromText(text: String?): ConditionEffect? {
+    if (text.isNullOrEmpty()) return null
+    val match = EFFECT_FORMAT.matchEntire(text) ?: return null
+    val isHealing = match.groupValues[1] == "H"
+    val numberText = match.groupValues[2]
+    val amount = if (numberText.isEmpty()) null else numberText.toIntOrNull()?.takeIf { it in 1..9999 } ?: return null
+    val atEnd = match.groupValues[3] == "E"
+    return ConditionEffect(isHealing, amount, atEnd)
+}
 
 /** Temporary hit points are lost first. */
 fun CombatStats.damage(amount: Int): CombatStats {

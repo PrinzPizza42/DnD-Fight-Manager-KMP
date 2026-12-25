@@ -106,6 +106,45 @@ class CombatTest {
     }
 
     @Test
+    fun conditionEffectsSaveAndLoadAndStayCompatibleWithOlderLines() {
+        val plain = fighter("A")
+        plain.conditions.value = listOf(conditionFor("Blind", 2, false), Condition("Taub", null))
+        assertTrue(plain.toString().endsWith(";;Blind:2,Taub:"))
+
+        val a = fighter("B")
+        val d5 = ConditionEffect(isHealing = false, amount = 5, atEnd = false)
+        val d5e = ConditionEffect(isHealing = false, amount = 5, atEnd = true)
+        val h = ConditionEffect(isHealing = true, amount = null, atEnd = false)
+        val he = ConditionEffect(isHealing = true, amount = null, atEnd = true)
+        a.conditions.value = listOf(
+            conditionFor("Brennend", 3, false, effect = d5),
+            conditionFor("Brennend Ende", 3, false, effect = d5e),
+            Condition("Von; Hexe,:", null, effect = h),
+            Condition("Von; Hexe,: Ende", null, effect = he)
+        )
+        val loaded = Data.getFighterFromLine(a.toString())
+        assertEquals(
+            listOf(
+                Triple("Brennend", 3, d5),
+                Triple("Brennend Ende", 3, d5e),
+                Triple("Von; Hexe,:", null, h),
+                Triple("Von; Hexe,: Ende", null, he)
+            ),
+            loaded.conditions.value.map { Triple(it.name, it.remaining(false, round = 1), it.effect) }
+        )
+
+        val oldLoaded = conditionsFromText("Blind:2,Taub:")
+        assertEquals(listOf(Condition("Blind", 2, null), Condition("Taub", null, null)), oldLoaded)
+
+        val unknownEffect = conditionsFromText("Blind:2:X9")
+        assertEquals(listOf(Condition("Blind", 2, null)), unknownEffect)
+
+        assertNull(effectFromText("D0"))
+        assertNull(effectFromText("D10000"))
+        assertNull(effectFromText("X9"))
+    }
+
+    @Test
     fun copiesAreUnhurt() {
         val a = fighter("A")
         a.stats.value = a.stats.value.damage(4).copy(tempHp = 2)

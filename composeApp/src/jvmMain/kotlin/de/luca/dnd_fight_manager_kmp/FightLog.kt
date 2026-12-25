@@ -277,7 +277,7 @@ object FightLog {
 
     internal fun rebaseConditions(fighter: Fighter, isTurnOver: Boolean, round: Int) {
         fighter.conditions.value = fighter.conditions.value.map {
-            conditionFor(it.name, it.lastRound, isTurnOver, round)
+            conditionFor(it.name, it.lastRound, isTurnOver, round, it.effect)
         }
     }
 }

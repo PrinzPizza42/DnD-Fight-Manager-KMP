@@ -14,7 +14,7 @@ import java.net.URLEncoder
 import java.nio.file.Files
 import java.nio.file.Path
 
-data class SavedCondition(val name: String, val turns: Int?)
+data class SavedCondition(val name: String, val turns: Int?, val effect: ConditionEffect? = null)
 
 object SavedConditions {
     var all: List<SavedCondition>? by mutableStateOf(null)
@@ -42,7 +42,7 @@ object SavedConditions {
         val current = all ?: return
         val cleanName = condition.name.trim().take(40)
         if (cleanName.isEmpty()) return
-        val normalized = SavedCondition(cleanName, condition.turns?.takeIf { it > 0 })
+        val normalized = SavedCondition(cleanName, condition.turns?.takeIf { it > 0 }, condition.effect)
         if (normalized in current) return
         val updated = current + normalized
         if (write(updated)) all = updated
@@ -58,7 +58,8 @@ object SavedConditions {
     private suspend fun write(list: List<SavedCondition>): Boolean {
         return try {
             val text = list.joinToString("\n") { c ->
-                "${URLEncoder.encode(c.name, Charsets.UTF_8)}:${c.turns ?: ""}"
+                val effect = c.effect?.let { ":${effectToText(it)}" }.orEmpty()
+                "${URLEncoder.encode(c.name, Charsets.UTF_8)}:${c.turns ?: ""}$effect"
             }
             withContext(Dispatchers.IO) {
                 writeAtomically(file, if (text.isEmpty()) "" else "$text\n")
@@ -74,11 +75,12 @@ object SavedConditions {
 
     private fun parseLine(line: String): SavedCondition? {
         if (":" !in line) return null
-        val encodedName = line.substringBefore(":")
-        val turnsText = line.substringAfter(":")
+        val parts = line.split(":", limit = 3)
+        val encodedName = parts[0]
+        val turnsText = parts[1]
         val name = runCatching { URLDecoder.decode(encodedName, Charsets.UTF_8) }.getOrNull()?.trim()?.take(40) ?: return null
         if (name.isEmpty()) return null
         val turns = if (turnsText.isEmpty()) null else turnsText.toIntOrNull()?.takeIf { it > 0 } ?: return null
-        return SavedCondition(name, turns)
+        return SavedCondition(name, turns, effectFromText(parts.getOrNull(2)))
     }
 }

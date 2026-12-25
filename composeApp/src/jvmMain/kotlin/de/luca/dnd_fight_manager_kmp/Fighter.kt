@@ -231,7 +231,10 @@ data class Fighter(
         val conditions = conditions.value.mapNotNull { condition ->
             val remaining = condition.remaining(isTurnOver)
             if(remaining != null && remaining <= 0) null
-            else "${URLEncoder.encode(condition.name, Charsets.UTF_8)}:${remaining ?: ""}"
+            else {
+                val effect = condition.effect?.let { ":${effectToText(it)}" }.orEmpty()
+                "${URLEncoder.encode(condition.name, Charsets.UTF_8)}:${remaining ?: ""}$effect"
+            }
         }
         val hasDeathSaves = deathSaves.value.successes > 0 || deathSaves.value.failures > 0
         if(stats == CombatStats() && conditions.isEmpty() && !skipWhenDown.value && counters.value.isEmpty() && !hasDeathSaves) return null
@@ -266,5 +269,12 @@ fun statsFromText(text: String?): CombatStats {
 }
 
 fun conditionsFromText(text: String?): List<Condition> = text.orEmpty().split(",").filter { ":" in it }.map {
-    conditionFor(URLDecoder.decode(it.substringBefore(":"), Charsets.UTF_8), it.substringAfter(":").toIntOrNull(), isTurnOver = false, round = 1)
+    val parts = it.split(":", limit = 3)
+    conditionFor(
+        URLDecoder.decode(parts[0], Charsets.UTF_8),
+        parts.getOrNull(1)?.toIntOrNull(),
+        isTurnOver = false,
+        round = 1,
+        effect = effectFromText(parts.getOrNull(2))
+    )
 }

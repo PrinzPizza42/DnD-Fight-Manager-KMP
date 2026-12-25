@@ -205,6 +205,27 @@ class RecoveryTest {
     }
 
     @Test
+    fun conditionEffectsSurviveRestoreFromLinesInRoundTwo() {
+        val a = Fighter(mutableStateOf("A"), stats = mutableStateOf(CombatStats(maxHp = 20, hp = 20))).also(GroupManager.freeGroup.value::addFighter)
+        Fighter(mutableStateOf("B"), stats = mutableStateOf(CombatStats(maxHp = 20, hp = 20))).also(GroupManager.freeGroup.value::addFighter)
+        GroupManager.currentRound = 2
+        GroupManager.currentIndex = 1
+        val effect = ConditionEffect(isHealing = false, amount = 5, atEnd = true)
+        FightLog.addCondition(a, conditionFor("Brennend", 3, isTurnOver = true, effect = effect), 3)
+
+        assertTrue(Data.save("effects-round-2"))
+        val lines = Data.readSavedLines("effects-round-2")
+
+        clear()
+        Data.restoreFromLines(lines, fallbackName = "effects-round-2", fromStart = false)
+        assertEquals(2, GroupManager.currentRound)
+        val restored = GroupManager.fighters[0].conditions.value.single()
+        assertEquals("Brennend", restored.name)
+        assertEquals(3, restored.remaining(isTurnOver = true))
+        assertEquals(effect, restored.effect)
+    }
+
+    @Test
     fun uiLoadMidFightAsksAndContinues() {
         Fighter(mutableStateOf("Mira"), stats = mutableStateOf(CombatStats(maxHp = 20, hp = 20))).also(GroupManager.freeGroup.value::addFighter)
         Fighter(mutableStateOf("Goblin 2"), stats = mutableStateOf(CombatStats(maxHp = 7, hp = 7))).also(GroupManager.freeGroup.value::addFighter)
