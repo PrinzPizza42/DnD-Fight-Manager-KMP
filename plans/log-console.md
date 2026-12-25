@@ -47,7 +47,7 @@ Other app: not affected
 
 ## Steps
 
-- [ ] 1. The look
+- [x] 1. The look
   - Change: `FightLogOverlay.kt`: `internal fun FightEvent.describeStyled(): AnnotatedString`: append `describe()`, then `addStyle` for the parts, found with `indexOf` from the end of the previous part, in this order: `source`, `fighter`, then depending on the kind. A part that is not found gets no style.
     - Names: bold `0xFFF5F5F4`. "<amount> Schaden" and "gefallen" (bold): `0xFFF87171`. "<amount> geheilt": `0xFF4ADE80`. Name of the condition: `0xFFC4B5FD`. A note completely: `0xFFFCD34D`. The rest: `0xFFD6D3D1`.
   - `internal fun fightLogConsole(modifier: Modifier)`: a box with the background `0xFF1C1917`, `RoundedCornerShape(6.dp)`, 10 dp padding, text `FontFamily.Monospace`, 13 sp, line height 18 sp. Round lines "── Runde 3 ──" in `0xFFD6B36A`. Empty: "Noch nichts passiert" in `0xFFA8A29E`.
@@ -57,7 +57,7 @@ Other app: not affected
   - Check: `./check.sh FightLogTest`, then `./check.sh`
   - Commit: "Show the fight log like a console"
 
-- [ ] 2. Its own window
+- [x] 2. Its own window
   - Change: `CustomWindow` gets `size: DpSize = DpSize(800.dp, 600.dp)` and passes one `WindowState(size = size)` to `Window`, stored as a field. `WindowManager.openNewWindow` gets the same parameter, last. 800 x 600 is the size the windows have today.
   - Change: `FightLogOverlay.kt`: move everything below the title into `internal fun ColumnScope.fightLogContent(isWindow: Boolean, onNoteAdded: () -> Unit)`. The console gets `Modifier.weight(1f)` in the window.
   - `internal fun openFightLogWindow()`: remember the `CustomWindow` in a private variable. If it is still in `WindowManager.windowList`, bring it to the front by its title like `bringToFront`, otherwise open it with `onCloseRequest = {}` and the title "Verlauf".
@@ -74,5 +74,5 @@ Other app: not affected
 
 ## Done when
 
-- [ ] `./check.sh` passes
+- [x] `./check.sh` passes
 - [ ] Click through by the user: open the window, cause damage in the main window, watch it appear, add a note, scroll up, close and open it again.
