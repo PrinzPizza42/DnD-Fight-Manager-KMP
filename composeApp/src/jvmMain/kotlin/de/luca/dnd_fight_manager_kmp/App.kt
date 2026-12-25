@@ -49,7 +49,6 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -85,7 +84,6 @@ fun App(title: MutableState<String>, recovery: Recovery? = null) {
 
         Box(
             Modifier
-                .blur(if(Overlay.isActive) 3.dp else 0.dp)
                 .focusRequester(menuFocusRequester)
                 .focusable()
                 .onKeyEvent { event -> KeyBinds.onKeyPress(event) }
