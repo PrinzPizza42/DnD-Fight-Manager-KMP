@@ -32,13 +32,14 @@ import de.luca.dnd_exchange.FightEventKind
 internal fun FightEvent.describe(): String {
     val who = if (source != null) "$source → $fighter" else fighter.orEmpty()
     val hpText = hp?.let { "TP $it" + maxHp?.let { max -> "/$max" }.orEmpty() }
+    val cause = text?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
     return when (kind) {
         FightEventKind.DAMAGE -> {
             val after = if (hp == 0) "gefallen" else hpText
-            "$who: ${listOfNotNull("${amount ?: 0} Schaden", after).joinToString(", ")}"
+            "$who: ${listOfNotNull("${amount ?: 0} Schaden$cause", after).joinToString(", ")}"
         }
         FightEventKind.HEALING -> {
-            "$who: ${listOfNotNull("${amount ?: 0} geheilt", hpText).joinToString(", ")}"
+            "$who: ${listOfNotNull("${amount ?: 0} geheilt$cause", hpText).joinToString(", ")}"
         }
         FightEventKind.HP_SET -> "$who: ${hpText.orEmpty()}"
         FightEventKind.CONDITION_ADDED -> {

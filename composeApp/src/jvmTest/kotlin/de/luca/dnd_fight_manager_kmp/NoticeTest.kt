@@ -183,4 +183,45 @@ class NoticeTest {
         assertEquals(Color(0xFFE0E0E0), second.item.background)
         assertEquals(Color.DarkGray, second.item.color)
     }
+
+    @Test
+    fun forTurnNoticeCanBePushedOutWhileStickyStays() {
+        Notices.show("Sticky", isSticky = true)
+        Notices.show("Turn", isForTurn = true)
+        Notices.show("m1")
+        Notices.show("m2")
+        assertEquals(listOf("Sticky", "m1", "m2"), Notices.all.map { it.text })
+    }
+
+    @Test
+    fun noticeButtonRunsClosesOptionalAndHidesWhileOverlayIsOpen() {
+        fighter("Mira", hp = 20)
+        var clicks = 0
+        var stayClicks = 0
+        UiDriver.run(content = { App(mutableStateOf("x")) }) {
+            Notices.show("Mit Knopf", button = NoticeButton("Ausführen", { clicks++ }), isForTurn = true)
+            waitForText("Mit Knopf")
+            assertTrue(isShown("Ausführen"))
+            assertTrue(isShown("Schließen"))
+
+            // Hidden while an overlay is open
+            press(Key.A, alt = true)
+            waitForText("Schaden zufügen")
+            assertFalse(isShown("Ausführen"))
+            press(Key.Escape)
+            waitFor("overlay closed") { !Overlay.isActive }
+            waitForText("Ausführen")
+
+            clickLast("Ausführen")
+            waitFor("notice closed") { Notices.all.isEmpty() }
+            assertEquals(1, clicks)
+
+            Notices.show("Bleibt", button = NoticeButton("Weiter", { stayClicks++ }, closes = false), isForTurn = true)
+            waitForText("Weiter")
+            clickLast("Weiter")
+            frames()
+            assertEquals(1, stayClicks)
+            assertEquals(listOf("Bleibt"), Notices.all.map { it.text })
+        }
+    }
 }

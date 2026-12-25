@@ -55,7 +55,7 @@ object FightLog {
 
     private fun isPresent(fighter: Fighter) = GroupManager.fighters.any { it === fighter }
 
-    fun changeStats(fighter: Fighter, kind: FightEventKind, amount: Int?, new: CombatStats, source: Fighter? = null) {
+    fun changeStats(fighter: Fighter, kind: FightEventKind, amount: Int?, new: CombatStats, source: Fighter? = null, cause: String? = null) {
         val old = fighter.stats.value
         val oldSaves = fighter.deathSaves.value
         fighter.stats.value = new
@@ -67,7 +67,7 @@ object FightLog {
         val actualSource = source?.takeUnless { it === fighter }
         _entries.add(
             LogEntry(
-                saved = FightEvent(round, kind, fighter.name.value, actualSource?.name?.value, amount, new.hp, new.maxHp),
+                saved = FightEvent(round, kind, fighter.name.value, actualSource?.name?.value, amount, new.hp, new.maxHp, text = cause),
                 target = fighter,
                 source = actualSource,
                 isPlayer = fighter.isPlayer,

@@ -327,7 +327,9 @@ class FightLogTest {
     fun describeFormatsEveryEventKind() {
         assertEquals("Liufre → Boss: 12 Schaden, TP 28/40", FightEvent(2, FightEventKind.DAMAGE, "Boss", "Liufre", 12, 28, 40).describe())
         assertEquals("Liufre → Boss: 12 Schaden, gefallen", FightEvent(2, FightEventKind.DAMAGE, "Boss", "Liufre", 12, 0, 40).describe())
+        assertEquals("Mira: 5 Schaden (Brennend), TP 15/20", FightEvent(2, FightEventKind.DAMAGE, "Mira", null, 5, 15, 20, text = "Brennend").describe())
         assertEquals("Mira: 5 geheilt, TP 17/20", FightEvent(2, FightEventKind.HEALING, "Mira", null, 5, 17, 20).describe())
+        assertEquals("Mira: 5 geheilt (Regeneration), TP 17/20", FightEvent(2, FightEventKind.HEALING, "Mira", null, 5, 17, 20, text = "Regeneration").describe())
         assertEquals("Boss: TP 10/40", FightEvent(2, FightEventKind.HP_SET, "Boss", null, null, 10, 40).describe())
         assertEquals("Liufre → Boss: Vergiftet (3 Züge)", FightEvent(2, FightEventKind.CONDITION_ADDED, "Boss", "Liufre", 3, text = "Vergiftet").describe())
         assertEquals("Liufre → Boss: Vergiftet (1 Zug)", FightEvent(2, FightEventKind.CONDITION_ADDED, "Boss", "Liufre", 1, text = "Vergiftet").describe())

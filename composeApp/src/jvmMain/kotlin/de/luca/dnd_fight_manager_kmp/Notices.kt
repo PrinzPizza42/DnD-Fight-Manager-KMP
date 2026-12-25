@@ -28,8 +28,17 @@ import kotlinx.coroutines.delay
 import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
+class NoticeButton(val label: String, val onClick: () -> Unit, val closes: Boolean = true)
+
 @OptIn(ExperimentalUuidApi::class)
-class Notice(val text: String, val isError: Boolean, val action: Int?, val isSticky: Boolean = false) {
+class Notice(
+    val text: String,
+    val isError: Boolean,
+    val action: Int?,
+    val isSticky: Boolean = false,
+    val button: NoticeButton? = null,
+    val isForTurn: Boolean = false
+) {
     val id = Uuid.random()
 }
 
@@ -37,10 +46,17 @@ object Notices {
     private val _all = mutableStateListOf<Notice>()
     val all: List<Notice> = _all
 
-    fun show(text: String, isError: Boolean = false, action: Int? = null, isSticky: Boolean = false) {
+    fun show(
+        text: String,
+        isError: Boolean = false,
+        action: Int? = null,
+        isSticky: Boolean = false,
+        button: NoticeButton? = null,
+        isForTurn: Boolean = false
+    ) {
         // Messages that stay until they are closed must not be pushed out by those that vanish anyway
         while (_all.size >= 3) _all.remove(_all.firstOrNull { !it.isSticky && !it.isError } ?: _all.first())
-        _all.add(Notice(text, isError, action, isSticky))
+        _all.add(Notice(text, isError, action, isSticky, button, isForTurn))
     }
 
     fun close(notice: Notice) {
@@ -147,8 +163,9 @@ fun noticeHost() {
         ) {
             Notices.all.forEach { notice ->
                 key(notice.id) {
+                    val stays = notice.isError || notice.isSticky || notice.isForTurn
                     LaunchedEffect(Unit) {
-                        if (!notice.isError && !notice.isSticky) {
+                        if (!stays) {
                             delay(6000)
                             Notices.close(notice)
                         }
@@ -165,7 +182,7 @@ fun noticeHost() {
                         Text(
                             notice.text,
                             color = Color.White,
-                            maxLines = if (notice.isSticky) 10 else 3,
+                            maxLines = if (notice.isSticky || notice.isForTurn) 10 else 3,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
                         )
@@ -179,7 +196,19 @@ fun noticeHost() {
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
                             ) { Text("Rückgängig") }
                         }
-                        if (notice.isError || notice.isSticky) {
+                        val button = notice.button
+                        if (button != null && !Overlay.isActive) {
+                            TextButton(
+                                onClick = {
+                                    if (button.closes) Notices.close(notice)
+                                    button.onClick()
+                                    if (!Overlay.isActive) menuFocusRequester.requestFocus()
+                                },
+                                colors = ButtonDefaults.textButtonColors(contentColor = Color.White),
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp)
+                            ) { Text(button.label) }
+                        }
+                        if (stays) {
                             TextButton(
                                 onClick = {
                                     Notices.close(notice)
