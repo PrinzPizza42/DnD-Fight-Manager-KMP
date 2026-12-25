@@ -1,6 +1,7 @@
 package de.luca.dnd_fight_manager_kmp
 
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.input.key.Key
 import de.luca.dnd_exchange.*
 import java.io.File
 import kotlin.test.*
@@ -543,5 +544,54 @@ class FightLogTest {
         assertSame(a, FightLog.currentFighter)
         assertSame(freeBefore, GroupManager.freeGroup.value)
         assertSame(goblins, a.group.value)
+    }
+
+    @Test
+    fun describeStyledMatchesDescribeForEveryEventKindAndTrickyNames() {
+        val events = listOf(
+            FightEvent(2, FightEventKind.DAMAGE, "Boss", "Liufre", 12, 28, 40),
+            FightEvent(2, FightEventKind.DAMAGE, "Boss", "Liufre", 12, 0, 40),
+            FightEvent(2, FightEventKind.HEALING, "Mira", null, 5, 17, 20),
+            FightEvent(2, FightEventKind.HP_SET, "Boss", null, null, 10, 40),
+            FightEvent(2, FightEventKind.CONDITION_ADDED, "Boss", "Liufre", 3, text = "Vergiftet"),
+            FightEvent(2, FightEventKind.CONDITION_ADDED, "Boss", "Liufre", 1, text = "Vergiftet"),
+            FightEvent(2, FightEventKind.CONDITION_ADDED, "Boss", "Liufre", null, text = "Vergiftet"),
+            FightEvent(2, FightEventKind.CONDITION_REMOVED, "Boss", text = "Vergiftet"),
+            FightEvent(2, FightEventKind.JOINED, "Ork"),
+            FightEvent(2, FightEventKind.LEFT, "Ork"),
+            FightEvent(3, FightEventKind.NOTE, null, text = "Die Brücke stürzt ein"),
+            FightEvent(1, FightEventKind.DAMAGE, "5", "Schaden", 5, 0, 10)
+        )
+        for (event in events) {
+            assertEquals(event.describe(), event.describeStyled().text)
+        }
+    }
+
+    @Test
+    fun fightLogConsoleShowsNewestEntryAndAppendsAtBottom() {
+        val mira = fighter("Mira", hp = 20, maxHp = 30, entityType = "PC")
+        val goblin = fighter("Goblin", hp = 200, maxHp = 200)
+        GroupManager.currentRound = 1
+        repeat(28) { i -> FightLog.note("Runde 1 Eintrag ${i + 1}") }
+        GroupManager.currentRound = 2
+        repeat(28) { i -> FightLog.note("Runde 2 Eintrag ${i + 1}") }
+        GroupManager.currentRound = 3
+        FightLog.changeStats(goblin, FightEventKind.DAMAGE, 7, goblin.stats.value.damage(7), source = mira)
+        FightLog.addCondition(goblin, conditionFor("Vergiftet", 2, isTurnOver = false), turns = 2, source = mira)
+        FightLog.changeStats(mira, FightEventKind.HEALING, 4, mira.stats.value.heal(4), source = mira)
+        FightLog.note("Die Brücke brennt")
+        assertEquals(60, FightLog.entries.size)
+        val lastInitial = FightLog.entries.last().event.describe()
+
+        UiDriver.run(content = { App(mutableStateOf("x")) }) {
+            press(Key.R, alt = true)
+            waitForText(lastInitial)
+            assertTrue(isShown("── Runde 3 ──"))
+
+            FightLog.changeStats(goblin, FightEventKind.DAMAGE, 200, goblin.stats.value.damage(200), source = mira)
+            val added = FightLog.entries.last().event.describe()
+            waitForText(added)
+            screenshot("fight-log-console")
+        }
     }
 }

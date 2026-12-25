@@ -1,16 +1,25 @@
 package de.luca.dnd_fight_manager_kmp
 
+import androidx.compose.foundation.ScrollbarStyle
+import androidx.compose.foundation.VerticalScrollbar
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollbarAdapter
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,12 +31,27 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import de.luca.dnd_exchange.FightEvent
 import de.luca.dnd_exchange.FightEventKind
+
+private val LOG_BG = Color(0xFF1C1917)
+private val LOG_TEXT = Color(0xFFD6D3D1)
+private val LOG_MUTED = Color(0xFFA8A29E)
+private val LOG_ROUND = Color(0xFFD6B36A)
+private val LOG_NAME = Color(0xFFF5F5F4)
+private val LOG_DAMAGE = Color(0xFFF87171)
+private val LOG_HEALING = Color(0xFF4ADE80)
+private val LOG_CONDITION = Color(0xFFC4B5FD)
+private val LOG_NOTE = Color(0xFFFCD34D)
 
 internal fun FightEvent.describe(): String {
     val who = if (source != null) "$source → $fighter" else fighter.orEmpty()
@@ -92,6 +116,122 @@ private fun List<FightEvent>.amountRange(): String {
     return if (min == max) "$min" else "$min–$max"
 }
 
+internal fun FightEvent.describeStyled(): AnnotatedString {
+    val full = describe()
+    return buildAnnotatedString {
+        append(full)
+        if (kind == FightEventKind.NOTE) {
+            addStyle(SpanStyle(color = LOG_NOTE), 0, full.length)
+            return@buildAnnotatedString
+        }
+        var cursor = 0
+        fun stylePart(part: String?, style: SpanStyle) {
+            if (part.isNullOrEmpty()) return
+            val start = full.indexOf(part, cursor)
+            if (start < 0) return
+            addStyle(style, start, start + part.length)
+            cursor = start + part.length
+        }
+
+        val nameStyle = SpanStyle(color = LOG_NAME, fontWeight = FontWeight.Bold)
+        if (kind != FightEventKind.JOINED && kind != FightEventKind.LEFT) {
+            stylePart(source, nameStyle)
+        }
+        stylePart(fighter, nameStyle)
+
+        when (kind) {
+            FightEventKind.DAMAGE -> {
+                stylePart("${amount ?: 0} Schaden", SpanStyle(color = LOG_DAMAGE))
+                if (hp == 0) {
+                    stylePart("gefallen", SpanStyle(color = LOG_DAMAGE, fontWeight = FontWeight.Bold))
+                }
+            }
+            FightEventKind.HEALING -> {
+                stylePart("${amount ?: 0} geheilt", SpanStyle(color = LOG_HEALING))
+            }
+            FightEventKind.CONDITION_ADDED, FightEventKind.CONDITION_REMOVED -> {
+                stylePart(text, SpanStyle(color = LOG_CONDITION))
+            }
+            FightEventKind.HP_SET, FightEventKind.JOINED, FightEventKind.LEFT, FightEventKind.NOTE -> Unit
+        }
+    }
+}
+
+private sealed class LogRow {
+    class Round(val number: Int) : LogRow()
+    class Entry(val event: FightEvent) : LogRow()
+}
+
+@Composable
+internal fun fightLogConsole(modifier: Modifier = Modifier) {
+    val entries = FightLog.entries
+    Box(
+        modifier
+            .background(LOG_BG, RoundedCornerShape(6.dp))
+            .padding(10.dp)
+    ) {
+        if (entries.isEmpty()) {
+            Text(
+                "Noch nichts passiert",
+                color = LOG_MUTED,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 13.sp,
+                lineHeight = 18.sp
+            )
+        } else {
+            val rows = buildList {
+                entries.groupBy { it.event.round }.toSortedMap().forEach { (round, roundEntries) ->
+                    add(LogRow.Round(round))
+                    roundEntries.forEach { add(LogRow.Entry(it.event)) }
+                }
+            }
+            val listState = rememberLazyListState()
+            LazyColumn(
+                state = listState,
+                reverseLayout = true,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.fillMaxWidth().padding(end = 12.dp)
+            ) {
+                // No keys: with keys, reverseLayout keeps newly added entries hidden below the viewport
+                items(rows.asReversed()) { row ->
+                    when (row) {
+                        is LogRow.Round -> Text(
+                            "── Runde ${row.number} ──",
+                            color = LOG_ROUND,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp,
+                            modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+                        )
+                        is LogRow.Entry -> Text(
+                            row.event.describeStyled(),
+                            color = LOG_TEXT,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 13.sp,
+                            lineHeight = 18.sp
+                        )
+                    }
+                }
+            }
+            VerticalScrollbar(
+                modifier = Modifier
+                    .align(Alignment.CenterEnd)
+                    .fillMaxHeight(),
+                adapter = rememberScrollbarAdapter(scrollState = listState),
+                reverseLayout = true,
+                style = ScrollbarStyle(
+                    minimalHeight = 16.dp,
+                    thickness = 8.dp,
+                    shape = RoundedCornerShape(4.dp),
+                    hoverDurationMillis = 300,
+                    unhoverColor = Color(0xFF78716C),
+                    hoverColor = Color(0xFFA8A29E)
+                )
+            )
+        }
+    }
+}
+
 fun showFightLogOverlay() = Overlay.showOverlay({
     var note by remember { mutableStateOf(TextFieldValue("")) }
     val noteFocus = remember { FocusRequester() }
@@ -108,6 +248,8 @@ fun showFightLogOverlay() = Overlay.showOverlay({
             withFrameNanos {}
             noteFocus.requestFocus()
         }
+
+        fightLogConsole(Modifier.fillMaxWidth().heightIn(max = 300.dp))
 
         Row(
             Modifier.fillMaxWidth(),
@@ -148,35 +290,6 @@ fun showFightLogOverlay() = Overlay.showOverlay({
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-            }
-        }
-
-        val entries = FightLog.entries
-        if (entries.isEmpty()) {
-            Text("Noch nichts passiert", color = Color.Gray)
-        } else {
-            val byRound = entries.groupBy { it.event.round }.toSortedMap(compareByDescending { it })
-            LazyColumn(
-                Modifier.fillMaxWidth().heightIn(max = 300.dp),
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                byRound.forEach { (round, roundEntries) ->
-                    item(key = "round-$round") {
-                        Text(
-                            "Runde $round",
-                            fontWeight = FontWeight.Bold,
-                            color = Color.Black,
-                            modifier = Modifier.padding(top = 6.dp)
-                        )
-                    }
-                    items(roundEntries) { entry ->
-                        Text(
-                            entry.event.describe(),
-                            color = Color.Black,
-                            modifier = Modifier.padding(start = 12.dp)
-                        )
-                    }
-                }
             }
         }
     }
