@@ -793,6 +793,50 @@ class FightLogTest {
     }
 
     @Test
+    fun matchesFilterChecksFighterCategoryAndQuery() {
+        val dmg = FightEvent(1, FightEventKind.DAMAGE, "Ork", "Mira", 12, 8, 20)
+        val heal = FightEvent(1, FightEventKind.REVIVED, "Alrik", "Mira", 5, 5, 20)
+        val cond = FightEvent(1, FightEventKind.CONDITION_ADDED, "Ork", "Mira", 2, text = "Vergiftet")
+        val note = FightEvent(1, FightEventKind.NOTE, null, text = "Brücke brennt")
+
+        assertTrue(dmg.matchesFilter("Ork", LogFilter.ALL, ""))
+        assertTrue(dmg.matchesFilter("Mira", LogFilter.DAMAGE, ""))
+        assertFalse(dmg.matchesFilter("Alrik", LogFilter.ALL, ""))
+        assertFalse(dmg.matchesFilter(null, LogFilter.HEALING, ""))
+        assertTrue(heal.matchesFilter(null, LogFilter.HEALING, ""))
+        assertTrue(cond.matchesFilter(null, LogFilter.CONDITIONS, "vergiftet"))
+        assertFalse(cond.matchesFilter(null, LogFilter.CONDITIONS, "blind"))
+        assertTrue(note.matchesFilter(null, LogFilter.NOTES, "brücke"))
+        assertFalse(note.matchesFilter("Mira", LogFilter.NOTES, ""))
+    }
+
+    @Test
+    fun standaloneFightLogFiltersByCategoryAndSearchQuery() {
+        val mira = fighter("Mira", hp = 20, entityType = "PC")
+        val ork = fighter("Ork", hp = 20)
+        FightLog.changeStats(ork, FightEventKind.DAMAGE, 7, ork.stats.value.damage(7), source = mira)
+        FightLog.addCondition(ork, conditionFor("Vergiftet", 2, isTurnOver = false), turns = 2, source = mira)
+        FightLog.note("Fackel erlischt")
+
+        UiDriver.run(width = 520, height = 600, content = {
+            Column(Modifier.fillMaxSize()) {
+                fightLogContent(isWindow = true, onNoteAdded = {})
+            }
+        }) {
+            waitForText("Mira → Ork: 7 Schaden, TP 13/20")
+            waitForText("Notiz: Fackel erlischt")
+
+            clickLast("Schaden")
+            waitFor("non-damage hidden") { !isShown("Vergiftet") && !labels.contains("Notiz: Fackel erlischt") }
+            assertTrue(isShown("Mira → Ork: 7 Schaden, TP 13/20"))
+
+            clickLast("Suchen…")
+            type("xyz-nicht-da")
+            waitForText("Keine passenden Einträge")
+        }
+    }
+
+    @Test
     fun fightLogConsoleShowsNewestEntryAndAppendsAtBottom() {
         val mira = fighter("Mira", hp = 20, maxHp = 30, entityType = "PC")
         val goblin = fighter("Goblin", hp = 200, maxHp = 200)
