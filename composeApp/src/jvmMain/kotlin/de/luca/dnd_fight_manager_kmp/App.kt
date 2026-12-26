@@ -65,7 +65,9 @@ import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.input.OffsetMapping
 import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import de.luca.dnd_fight_manager_kmp.Data.paintLoadOverlay
@@ -369,200 +371,78 @@ fun extraMenusPopup() {
     ) {
         Button(content = {Text("Extra Funktionen")}, onClick = {})
         ExposedDropdownMenu(
-            modifier = Modifier.width(250.dp),
+            modifier = Modifier.width(360.dp),
             expanded = expanded.value,
             onDismissRequest = {
                 expanded.value = false
             }
         ) {
-            // Fit all entries in the default window without scrolling
-            val itemModifier = Modifier.height(40.dp)
-            // Help
-            DropdownMenuItem(
-                modifier = itemModifier,
-                onClick = {
-                    Overlay.showHotkeysOverlay()
-                    expanded.value = false
-                }
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .fillMaxHeight()
-                            .width(15.dp)
-                            .background(Color.White, RoundedCornerShape(4.dp))
-                    )
-                    Text(modifier = Modifier.padding(5.dp), text = "Hotkeys")
-                }
+            // Combat tools
+            extraMenuItem("Verlauf und Rundennotiz", "Alt+R") {
+                showFightLogOverlay()
+                expanded.value = false
             }
-            // Fight log
-            DropdownMenuItem(
-                modifier = itemModifier,
-                onClick = {
-                    showFightLogOverlay()
-                    expanded.value = false
-                }
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .fillMaxHeight()
-                            .width(15.dp)
-                            .background(Color.White, RoundedCornerShape(4.dp))
-                    )
-                    Text(modifier = Modifier.padding(5.dp), text = "Verlauf und Rundennotiz")
-                }
+            val waitingLabel = if (WaitingList.count > 0) "Warteliste (${WaitingList.count})" else "Warteliste"
+            extraMenuItem(waitingLabel, "Alt+W") {
+                expanded.value = false
+                showWaitingListOverlay()
             }
-            // End fight
-            DropdownMenuItem(
-                modifier = itemModifier,
-                onClick = {
-                    showEndFightOverlay(scope)
-                    expanded.value = false
-                }
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .fillMaxHeight()
-                            .width(15.dp)
-                            .background(Color.White, RoundedCornerShape(4.dp))
-                    )
-                    Text(modifier = Modifier.padding(5.dp), text = "Kampf beenden")
-                }
+            extraMenuItem("Kampf beenden", "Alt+K") {
+                showEndFightOverlay(scope)
+                expanded.value = false
             }
-            // Add fighters from Dungeon Master Manager
-            DropdownMenuItem(
-                modifier = itemModifier,
-                onClick = {
-                    expanded.value = false
-                    scope.launch { dungeonMasterLink.requestFighters() }
-                }
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .fillMaxHeight()
-                            .width(15.dp)
-                            .background(Color.White, RoundedCornerShape(4.dp))
-                    )
-                    Text(modifier = Modifier.padding(5.dp), text = "Kämpfer aus DMM hinzufügen")
-                }
+            extraMenuDivider()
+            // Dungeon Master Manager
+            extraMenuItem("Kämpfer aus DMM hinzufügen", "Alt+D") {
+                expanded.value = false
+                scope.launch { dungeonMasterLink.requestFighters() }
             }
-            // Waiting list
-            DropdownMenuItem(
-                modifier = itemModifier,
-                onClick = {
-                    expanded.value = false
-                    showWaitingListOverlay()
-                }
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .fillMaxHeight()
-                            .width(15.dp)
-                            .background(Color.White, RoundedCornerShape(4.dp))
-                    )
-                    val label = if (WaitingList.count > 0) "Warteliste (${WaitingList.count})" else "Warteliste"
-                    Text(modifier = Modifier.padding(5.dp), text = label)
-                }
+            val followLabel = if (dungeonMasterLink.isFollowing) "Infos folgen dem Zug ✓" else "Infos folgen dem Zug"
+            extraMenuItem(followLabel, "Alt+I") {
+                expanded.value = false
+                scope.launch { dungeonMasterLink.toggleFollowing() }
             }
-            // Infos follow the turn
-            DropdownMenuItem(
-                modifier = itemModifier,
-                onClick = {
-                    expanded.value = false
-                    scope.launch { dungeonMasterLink.toggleFollowing() }
-                }
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .fillMaxHeight()
-                            .width(15.dp)
-                            .background(Color.White, RoundedCornerShape(4.dp))
-                    )
-                    Text(
-                        modifier = Modifier.padding(5.dp),
-                        text = if (dungeonMasterLink.isFollowing) "Infos folgen dem Zug ✓" else "Infos folgen dem Zug"
-                    )
-                }
+            extraMenuDivider()
+            // Utilities
+            extraMenuItem("Kämpfer kopieren", "Alt+C") {
+                showCopyFighterPopup.value = true
+                expanded.value = false
             }
-            // Copy Fighter
-            DropdownMenuItem(
-                modifier = itemModifier,
-                onClick = {
-                    showCopyFighterPopup.value = true
-                    expanded.value = false
-                }
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .fillMaxHeight()
-                            .width(15.dp)
-                            .background(Color.White, RoundedCornerShape(4.dp))
-                    )
-                    Text(modifier = Modifier.padding(5.dp), text = "Kämpfer kopieren")
-                }
+            extraMenuItem("Notizen öffnen", "Alt+N") {
+                showNotepadPopup.value = true
+                expanded.value = false
             }
-            // Notepad
-            DropdownMenuItem(
-                modifier = itemModifier,
-                onClick = {
-                    showNotepadPopup.value = true
-                    expanded.value = false
-                }
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .fillMaxHeight()
-                            .width(15.dp)
-                            .background(Color.White, RoundedCornerShape(4.dp))
-                    )
-                    Text(modifier = Modifier.padding(5.dp), text = "Notizen öffnen")
-                }
+            extraMenuItem("Templates verwalten", "Alt+T") {
+                showTemplatesPopup.value = true
+                expanded.value = false
             }
-            // Templates
-            DropdownMenuItem(
-                modifier = itemModifier,
-                onClick = {
-                    showTemplatesPopup.value = true
-                    expanded.value = false
-                }
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .fillMaxHeight()
-                            .width(15.dp)
-                            .background(Color.White, RoundedCornerShape(4.dp))
-                    )
-                    Text(modifier = Modifier.padding(5.dp), text = "Templates verwalten")
-                }
+            extraMenuItem("Hotkeys", "H") {
+                Overlay.showHotkeysOverlay()
+                expanded.value = false
             }
-            // Clear all
-            DropdownMenuItem(
-                modifier = itemModifier,
-                onClick = {
-                    expanded.value = false
-                    Overlay.showDeleteEverythingOverlay()
-                }
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .fillMaxHeight()
-                            .width(15.dp)
-                            .background(Color.White, RoundedCornerShape(4.dp))
-                    )
-                    Text(modifier = Modifier.padding(5.dp), text = "Kämpfer- und Gruppenliste leeren")
-                }
+            extraMenuDivider()
+            // Danger zone
+            extraMenuItem("Kämpfer- und Gruppenliste leeren", "Alt+Shift+Entf", textColor = Color(0xFFB00020)) {
+                expanded.value = false
+                Overlay.showDeleteEverythingOverlay()
             }
         }
     }
+}
+
+@Composable
+private fun extraMenuItem(label: String, shortcut: String, textColor: Color = Color.Black, onClick: () -> Unit) {
+    DropdownMenuItem(modifier = Modifier.height(38.dp), onClick = onClick) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(label, color = textColor, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).padding(end = 12.dp))
+            Text(shortcut, color = Color.Gray, fontSize = 12.sp, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun extraMenuDivider() {
+    Box(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).height(1.dp).background(Color(0xFFE0E0E0)))
 }
 
 @Composable
