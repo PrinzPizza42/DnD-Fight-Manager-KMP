@@ -733,6 +733,66 @@ class FightLogTest {
     }
 
     @Test
+    fun buildFightSummaryAggregatesDamageKillsHealingRevivesSavesTempHpAndOrdering() {
+        val events = listOf(
+            FightEvent(1, FightEventKind.DAMAGE, "Ork", "Mira", 10, 10, 20),
+            FightEvent(1, FightEventKind.DAMAGE, "Ork", "Mira", 14, 0, 20, overkill = 4),
+            // Second hit on already downed Ork does not double-count kill or fall
+            FightEvent(1, FightEventKind.DAMAGE, "Ork", "Mira", 5, 0, 20),
+            FightEvent(1, FightEventKind.DAMAGE, "Alrik", "Ork", 20, 0, 20),
+            FightEvent(1, FightEventKind.DEATH_SAVE, "Alrik", amount = 1, text = "success"),
+            FightEvent(2, FightEventKind.DEATH_SAVE, "Alrik", amount = 1, text = "failure"),
+            FightEvent(2, FightEventKind.REVIVED, "Alrik", "Mira", 6, 6, 20),
+            FightEvent(2, FightEventKind.HEALING, "Alrik", "Mira", 4, 10, 20),
+            FightEvent(2, FightEventKind.TEMP_HP, "Alrik", "Mira", 8),
+            FightEvent(2, FightEventKind.CONDITION_ADDED, "Alrik", "Ork", 2, text = "Vergiftet"),
+            FightEvent(2, FightEventKind.CONDITION_ADDED, "Alrik", "Ork", 2, text = "Vergiftet")
+        )
+
+        val summary = buildFightSummary(events, rounds = 2, fighterOrder = listOf("Alrik", "Mira"))
+        assertEquals(2, summary.rounds)
+        assertEquals(49, summary.totalDamage)
+        assertEquals(10, summary.totalHealing)
+        assertEquals("Ork" to 20, summary.biggestHit)
+        assertEquals("Runde 2 (12 Sek.) · 49 Schaden gesamt · 10 Heilung · Höchster Treffer: 20 (Ork)", summary.highlightLine())
+        assertEquals(listOf("Alrik", "Mira", "Ork"), summary.fighters.map { it.name })
+
+        val alrik = summary.fighters[0]
+        assertEquals(
+            "Alrik: 20 Schaden erlitten · 10 geheilt · 8 Temp. TP · Rettungswürfe: 1✓ 1✗ · gefallen in Runde 1 · wiederbelebt in Runde 2 · Zustände: Vergiftet",
+            alrik.describeLine()
+        )
+        val mira = summary.fighters[1]
+        assertEquals(
+            "Mira: 29 Schaden ausgeteilt (3 Treffer, max. 14) · 1 besiegt · 10 Heilung gewirkt",
+            mira.describeLine()
+        )
+        val ork = summary.fighters[2]
+        assertEquals(
+            "Ork: 20 Schaden ausgeteilt (1 Treffer) · 1 besiegt · 29 Schaden erlitten · gefallen in Runde 1",
+            ork.describeLine()
+        )
+    }
+
+    @Test
+    fun summaryTabDisplaysLiveStatsInFightLogContent() {
+        val mira = fighter("Mira", hp = 20, entityType = "PC")
+        val ork = fighter("Ork", hp = 15)
+        FightLog.changeStats(ork, FightEventKind.DAMAGE, 15, ork.stats.value.damage(15), source = mira)
+
+        UiDriver.run(width = 520, height = 600, content = {
+            Column(Modifier.fillMaxSize()) {
+                fightLogContent(isWindow = true, onNoteAdded = {})
+            }
+        }) {
+            clickLast("Zusammenfassung")
+            waitForText("Runde 1 (6 Sek.) · 15 Schaden gesamt · Höchster Treffer: 15 (Mira)")
+            waitForText("Mira: 15 Schaden ausgeteilt (1 Treffer) · 1 besiegt")
+            waitForText("Ork: 15 Schaden erlitten · gefallen in Runde 1")
+        }
+    }
+
+    @Test
     fun fightLogConsoleShowsNewestEntryAndAppendsAtBottom() {
         val mira = fighter("Mira", hp = 20, maxHp = 30, entityType = "PC")
         val goblin = fighter("Goblin", hp = 200, maxHp = 200)

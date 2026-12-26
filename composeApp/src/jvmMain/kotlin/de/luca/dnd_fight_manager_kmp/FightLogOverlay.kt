@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -320,11 +322,95 @@ internal fun fightLogConsole(modifier: Modifier = Modifier) {
     }
 }
 
+@Composable
+internal fun fightSummaryConsole(modifier: Modifier = Modifier) {
+    val entries = FightLog.entries
+    val summary = buildFightSummary(
+        events = entries.map { it.event },
+        rounds = FightLog.round,
+        fighterOrder = GroupManager.fighters.map { it.name.value }
+    )
+    Box(
+        modifier
+            .background(LOG_BG, RoundedCornerShape(6.dp))
+            .padding(10.dp)
+    ) {
+        if (entries.isEmpty()) {
+            Text(
+                "Noch nichts passiert",
+                color = LOG_MUTED,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 13.sp,
+                lineHeight = 18.sp
+            )
+        } else {
+            Column(Modifier.fillMaxWidth()) {
+                Text(
+                    summary.highlightLine(),
+                    color = LOG_ROUND,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 13.sp,
+                    lineHeight = 18.sp,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+                if (summary.fighters.isEmpty()) {
+                    Text(
+                        "Keine Kampfwerte erfasst",
+                        color = LOG_MUTED,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 13.sp,
+                        lineHeight = 18.sp
+                    )
+                } else {
+                    val listState = rememberLazyListState()
+                    Box(Modifier.fillMaxWidth().weight(1f, fill = false)) {
+                        LazyColumn(
+                            state = listState,
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                            modifier = Modifier.fillMaxWidth().padding(end = 12.dp)
+                        ) {
+                            items(summary.fighters) { fighter ->
+                                val line = fighter.describeLine()
+                                val styled = buildAnnotatedString {
+                                    append(line)
+                                    addStyle(SpanStyle(color = LOG_NAME, fontWeight = FontWeight.Bold), 0, fighter.name.length)
+                                }
+                                Text(
+                                    styled,
+                                    color = LOG_TEXT,
+                                    fontFamily = FontFamily.Monospace,
+                                    fontSize = 13.sp,
+                                    lineHeight = 18.sp
+                                )
+                            }
+                        }
+                        VerticalScrollbar(
+                            modifier = Modifier
+                                .align(Alignment.CenterEnd)
+                                .fillMaxHeight(),
+                            adapter = rememberScrollbarAdapter(scrollState = listState),
+                            style = ScrollbarStyle(
+                                minimalHeight = 16.dp,
+                                thickness = 8.dp,
+                                shape = RoundedCornerShape(4.dp),
+                                hoverDurationMillis = 300,
+                                unhoverColor = Color(0xFF78716C),
+                                hoverColor = Color(0xFFA8A29E)
+                            )
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 private const val FIGHT_LOG_TITLE = "Verlauf"
 private var fightLogWindow: CustomWindow? = null
 
 @Composable
 internal fun ColumnScope.fightLogContent(isWindow: Boolean, onNoteAdded: () -> Unit) {
+    var showSummary by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf(TextFieldValue("")) }
     val noteFocus = remember { FocusRequester() }
 
@@ -342,10 +428,41 @@ internal fun ColumnScope.fightLogContent(isWindow: Boolean, onNoteAdded: () -> U
         noteFocus.requestFocus()
     }
 
-    fightLogConsole(
-        if (isWindow) Modifier.fillMaxWidth().weight(1f)
-        else Modifier.fillMaxWidth().heightIn(max = 300.dp)
-    )
+    Row(
+        Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        if (!showSummary) {
+            Button(
+                onClick = { showSummary = false },
+                modifier = Modifier.height(28.dp),
+                colors = ButtonDefaults.buttonColors(contentColor = Color.White),
+                contentPadding = PaddingValues(horizontal = 10.dp)
+            ) { Text("Verlauf", maxLines = 1) }
+        } else {
+            smallButton("Verlauf") { showSummary = false }
+        }
+        if (showSummary) {
+            Button(
+                onClick = { showSummary = true },
+                modifier = Modifier.height(28.dp),
+                colors = ButtonDefaults.buttonColors(contentColor = Color.White),
+                contentPadding = PaddingValues(horizontal = 10.dp)
+            ) { Text("Zusammenfassung", maxLines = 1) }
+        } else {
+            smallButton("Zusammenfassung") { showSummary = true }
+        }
+    }
+
+    val consoleModifier = if (isWindow) Modifier.fillMaxWidth().weight(1f)
+    else Modifier.fillMaxWidth().heightIn(max = 300.dp)
+
+    if (showSummary) {
+        fightSummaryConsole(consoleModifier)
+    } else {
+        fightLogConsole(consoleModifier)
+    }
 
     Row(
         Modifier.fillMaxWidth(),
