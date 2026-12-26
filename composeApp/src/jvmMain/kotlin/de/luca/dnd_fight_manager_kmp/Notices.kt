@@ -131,6 +131,7 @@ internal fun eventsOf(notes: String, round: Int): List<String> {
 fun showRoundEvents(round: Int) {
     val events = eventsOf(GroupManager.notepad, round)
     if (events.isNotEmpty()) {
+        events.forEach(FightLog::roundEvent)
         val button = if (WaitingList.count > 0) NoticeButton("Warteliste", onClick = ::showWaitingListOverlay, closes = false) else null
         Notices.show(events.joinToString("\n"), isSticky = true, button = button)
     }
@@ -198,9 +199,10 @@ private fun applyEffects(fighter: Fighter, atEnd: Boolean) {
             "$kindText (${condition.name})"
         }
         val mode = if (manual.all { it.second.isHealing }) ActionMode.HEAL else ActionMode.DAMAGE
+        val cause = manual.singleOrNull()?.first?.name
         Notices.show(
             "${fighter.name.value}: ${parts.joinToString(", ")}",
-            button = NoticeButton("Eintragen", { showActionOverlay(null, mode, listOf(fighter)) }),
+            button = NoticeButton("Eintragen", { showActionOverlay(null, mode, listOf(fighter), cause = cause) }),
             isForTurn = true
         )
     }
@@ -230,7 +232,10 @@ fun advanceTurn() {
         val index = GroupManager.fighters.indexOfFirst { it === fighter }
         if (index < 0) return@flatMap emptyList()
         val isTurnOver = index < GroupManager.currentIndex
-        conditions.filter { it.remaining(isTurnOver) == 0 }.map { "${it.name} ist vorbei: ${fighter.name.value}" }
+        conditions.filter { it.remaining(isTurnOver) == 0 }.map {
+            FightLog.conditionExpired(fighter, it)
+            "${it.name} ist vorbei: ${fighter.name.value}"
+        }
     }
     if (ended.isNotEmpty()) Notices.show(ended.joinToString(", "))
     if (GroupManager.currentRound > roundBefore) showRoundEvents(GroupManager.currentRound)

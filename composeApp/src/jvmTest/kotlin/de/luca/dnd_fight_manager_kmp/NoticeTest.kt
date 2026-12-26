@@ -444,4 +444,52 @@ class NoticeTest {
         advanceTurn()
         assertTrue(Notices.all.any { it.text == "Caster: Konzentrationswurf (SG 12)" })
     }
+
+    @Test
+    fun conditionExpirationAndRoundEventsLogOnceWithoutDuplication() {
+        val goblin = fighter("Goblin", hp = 20)
+        fighter("B", hp = 20)
+        GroupManager.notepad = "Runde 2: Wachen kommen"
+        goblin.conditions.value = listOf(conditionFor("Vergiftet", 1, isTurnOver = false))
+
+        // Condition expires on advanceTurn -> logged once
+        advanceTurn()
+        assertEquals(listOf("Goblin: Vergiftet vorbei"), FightLog.entries.map { it.event.describe() })
+        assertNull(FightLog.undoable)
+
+        // Going back and advancing again does not duplicate
+        GroupManager.previousTurn()
+        advanceTurn()
+        assertEquals(1, FightLog.entries.size)
+
+        // Advancing to round 2 logs round event once
+        advanceTurn()
+        assertEquals(
+            listOf("Goblin: Vergiftet vorbei", "Notiz: Runde 2: Wachen kommen"),
+            FightLog.entries.map { it.event.describe() }
+        )
+
+        // Going back a round and advancing again does not duplicate
+        GroupManager.previousTurn()
+        advanceTurn()
+        assertEquals(2, FightLog.entries.size)
+    }
+
+    @Test
+    fun rolledConditionEffectEintragenLogsConditionCause() {
+        fighter("A", hp = 20)
+        val b = fighter("B", hp = 20)
+        b.conditions.value = listOf(Condition("Brennend", null, ConditionEffect(false, null)))
+
+        UiDriver.run(content = { App(mutableStateOf("x")) }) {
+            advanceTurn()
+            waitForText("B: Schaden würfeln (Brennend)")
+            clickLast("Eintragen")
+            waitFor("overlay open") { Overlay.isActive }
+            type("7")
+            press(Key.Enter)
+            waitFor("overlay closed") { !Overlay.isActive }
+            assertEquals("B: 7 Schaden (Brennend), TP 13/20", FightLog.entries.single().event.describe())
+        }
+    }
 }

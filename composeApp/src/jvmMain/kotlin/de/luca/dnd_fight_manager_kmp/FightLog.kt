@@ -268,6 +268,51 @@ object FightLog {
         )
     }
 
+    fun conditionExpired(fighter: Fighter, condition: Condition) {
+        val currentRound = round
+        val duplicate = _entries.any {
+            !it.isHidden &&
+                it.event.round == currentRound &&
+                it.event.kind == FightEventKind.CONDITION_REMOVED &&
+                it.event.amount == 1 &&
+                it.target === fighter &&
+                it.event.text == condition.name
+        }
+        if (duplicate) return
+        _entries.add(
+            LogEntry(
+                saved = FightEvent(currentRound, FightEventKind.CONDITION_REMOVED, fighter.name.value, amount = 1, text = condition.name),
+                target = fighter,
+                source = null,
+                isPlayer = fighter.isPlayer,
+                undo = null
+            )
+        )
+    }
+
+    fun roundEvent(text: String) {
+        val clean = text.trim().take(200)
+        if (clean.isEmpty()) return
+        val currentRound = round
+        val duplicate = _entries.any {
+            !it.isHidden &&
+                it.event.round == currentRound &&
+                it.event.kind == FightEventKind.NOTE &&
+                it.event.fighter == null &&
+                it.event.text == clean
+        }
+        if (duplicate) return
+        _entries.add(
+            LogEntry(
+                saved = FightEvent(currentRound, FightEventKind.NOTE, fighter = null, text = clean),
+                target = null,
+                source = null,
+                isPlayer = false,
+                undo = null
+            )
+        )
+    }
+
     fun note(text: String) {
         val clean = text.trim().take(200)
         if (clean.isEmpty()) return

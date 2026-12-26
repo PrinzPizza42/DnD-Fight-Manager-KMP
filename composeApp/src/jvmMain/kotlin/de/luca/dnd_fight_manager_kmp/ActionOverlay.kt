@@ -71,7 +71,7 @@ enum class Share(val label: String) {
 }
 
 /** All in one step for undo. Healing ignores the shares. Skips fighters without HP or no longer in the fight. */
-fun applyAmount(mode: ActionMode, source: Fighter?, amount: Int, targets: List<Pair<Fighter, Share>>) {
+fun applyAmount(mode: ActionMode, source: Fighter?, amount: Int, targets: List<Pair<Fighter, Share>>, cause: String? = null) {
     if (mode == ActionMode.CONDITION) return
     val sizeBefore = FightLog.entries.size
     val fallen = mutableListOf<Fighter>()
@@ -83,7 +83,7 @@ fun applyAmount(mode: ActionMode, source: Fighter?, amount: Int, targets: List<P
             val value = if (mode == ActionMode.DAMAGE) share.of(amount) else amount
             val updated = if (mode == ActionMode.DAMAGE) stats.damage(value) else stats.heal(value)
             val kind = if (mode == ActionMode.DAMAGE) FightEventKind.DAMAGE else FightEventKind.HEALING
-            FightLog.changeStats(fighter, kind, value, updated, source)
+            FightLog.changeStats(fighter, kind, value, updated, source, cause = cause)
             if (mode == ActionMode.DAMAGE && value > 0) showConcentrationCheck(fighter, value)
             if (mode == ActionMode.DAMAGE && oldHp > 0 && updated.hp == 0) fallen += fighter
         }
@@ -156,7 +156,7 @@ fun removeConditionFromAll(name: String, targets: List<Fighter>) {
 }
 
 @OptIn(ExperimentalUuidApi::class, ExperimentalLayoutApi::class)
-fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, targets: List<Fighter> = emptyList()) = Overlay.showOverlay({
+fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, targets: List<Fighter> = emptyList(), cause: String? = null) = Overlay.showOverlay({
     var activeMode by remember { mutableStateOf(mode) }
     var currentSource by remember { mutableStateOf(source) }
     val selected = remember {
@@ -220,7 +220,7 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
                 }
             }
         } else {
-            applyAmount(mode, currentSource, number, activeTargets.map { it to (selected[it.id] ?: Share.FULL) })
+            applyAmount(mode, currentSource, number, activeTargets.map { it to (selected[it.id] ?: Share.FULL) }, cause = cause)
         }
         Overlay.closeOverlay()
     }
