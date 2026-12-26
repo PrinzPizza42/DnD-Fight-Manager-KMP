@@ -232,3 +232,28 @@ internal fun FighterSummaryStats.describeLine(): String {
     }
     return "$name: ${parts.joinToString(" · ")}"
 }
+
+internal fun formatLogForClipboard(
+    entries: List<LogEntry>,
+    rounds: Int,
+    fighterOrder: List<String> = emptyList()
+): String {
+    if (entries.isEmpty()) return "Noch nichts passiert"
+    val events = entries.map { it.event }
+    val summary = buildFightSummary(events, rounds, fighterOrder)
+    return buildString {
+        appendLine("## Zusammenfassung")
+        appendLine(summary.highlightLine())
+        if (summary.fighters.isNotEmpty()) {
+            appendLine()
+            summary.fighters.forEach { appendLine("- ${it.describeLine()}") }
+        }
+        appendLine()
+        appendLine("## Verlauf")
+        events.groupBy { it.round }.toSortedMap().forEach { (round, roundEvents) ->
+            appendLine()
+            appendLine("### Runde $round")
+            roundEvents.forEach { appendLine("- ${it.describe()}") }
+        }
+    }.trimEnd()
+}

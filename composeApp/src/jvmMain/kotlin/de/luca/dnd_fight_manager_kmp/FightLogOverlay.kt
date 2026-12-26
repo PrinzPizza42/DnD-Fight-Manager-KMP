@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -61,7 +62,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.luca.dnd_exchange.FightEvent
 import de.luca.dnd_exchange.FightEventKind
+import kotlinx.coroutines.delay
 import java.awt.Frame
+import java.awt.Toolkit
+import java.awt.datatransfer.StringSelection
 
 private val LOG_BG = Color(0xFF1C1917)
 private val LOG_TEXT = Color(0xFFD6D3D1)
@@ -441,6 +445,10 @@ internal fun fightSummaryConsole(modifier: Modifier = Modifier) {
 private const val FIGHT_LOG_TITLE = "Verlauf"
 private var fightLogWindow: CustomWindow? = null
 
+private fun copyToClipboard(text: String): Boolean = runCatching {
+    Toolkit.getDefaultToolkit().systemClipboard.setContents(StringSelection(text), null)
+}.isSuccess
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun ColumnScope.fightLogContent(isWindow: Boolean, onNoteAdded: () -> Unit) {
@@ -448,8 +456,21 @@ internal fun ColumnScope.fightLogContent(isWindow: Boolean, onNoteAdded: () -> U
     var fighterFilter by remember { mutableStateOf<String?>(null) }
     var categoryFilter by remember { mutableStateOf(LogFilter.ALL) }
     var searchQuery by remember { mutableStateOf("") }
+    var copied by remember { mutableStateOf(false) }
     var note by remember { mutableStateOf(TextFieldValue("")) }
     val noteFocus = remember { FocusRequester() }
+
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(2000)
+            copied = false
+        }
+    }
+
+    val allEntries = FightLog.entries
+    val filteredEntries = if (isWindow && !showSummary) {
+        allEntries.filter { it.event.matchesFilter(fighterFilter, categoryFilter, searchQuery) }
+    } else allEntries
 
     fun submit() {
         if (note.text.isBlank()) return
@@ -490,12 +511,26 @@ internal fun ColumnScope.fightLogContent(isWindow: Boolean, onNoteAdded: () -> U
         } else {
             smallButton("Zusammenfassung") { showSummary = true }
         }
+        Spacer(Modifier.weight(1f))
+        OutlinedButton(
+            onClick = {
+                val exportEntries = if (isWindow && !showSummary) filteredEntries else allEntries
+                val text = formatLogForClipboard(exportEntries, FightLog.round, GroupManager.fighters.map { it.name.value })
+                if (copyToClipboard(text)) copied = true
+            },
+            enabled = allEntries.isNotEmpty(),
+            modifier = Modifier.height(28.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+                containerColor = Color.White,
+                contentColor = Color.Black,
+                disabledContainerColor = Color(0xFFF5F5F5),
+                disabledContentColor = Color.Gray
+            ),
+            contentPadding = PaddingValues(horizontal = 10.dp)
+        ) {
+            Text(if (copied) "Kopiert ✓" else "Kopieren", maxLines = 1)
+        }
     }
-
-    val allEntries = FightLog.entries
-    val filteredEntries = if (isWindow && !showSummary) {
-        allEntries.filter { it.event.matchesFilter(fighterFilter, categoryFilter, searchQuery) }
-    } else allEntries
 
     if (isWindow && !showSummary) {
         val filterNames = allEntries.flatMap { listOfNotNull(it.event.fighter, it.event.source) }.distinct()

@@ -837,6 +837,32 @@ class FightLogTest {
     }
 
     @Test
+    fun formatLogForClipboardFormatsSummaryRoundsAndEmptyState() {
+        assertEquals("Noch nichts passiert", formatLogForClipboard(emptyList(), rounds = 1))
+
+        val entries = listOf(
+            LogEntry(FightEvent(1, FightEventKind.DAMAGE, "Ork", "Mira", 12, 8, 20), null, null, false, null),
+            LogEntry(FightEvent(2, FightEventKind.NOTE, null, text = "Fackel erlischt"), null, null, false, null)
+        )
+        val expected = """
+            ## Zusammenfassung
+            Runde 2 (12 Sek.) · 12 Schaden gesamt · Höchster Treffer: 12 (Mira)
+
+            - Mira: 12 Schaden ausgeteilt (1 Treffer)
+            - Ork: 12 Schaden erlitten
+
+            ## Verlauf
+
+            ### Runde 1
+            - Mira → Ork: 12 Schaden, TP 8/20
+
+            ### Runde 2
+            - Notiz: Fackel erlischt
+        """.trimIndent()
+        assertEquals(expected, formatLogForClipboard(entries, rounds = 2, fighterOrder = listOf("Mira", "Ork")))
+    }
+
+    @Test
     fun fightLogConsoleShowsNewestEntryAndAppendsAtBottom() {
         val mira = fighter("Mira", hp = 20, maxHp = 30, entityType = "PC")
         val goblin = fighter("Goblin", hp = 200, maxHp = 200)
