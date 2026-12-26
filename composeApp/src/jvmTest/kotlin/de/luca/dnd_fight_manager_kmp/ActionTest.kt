@@ -339,9 +339,18 @@ class ActionTest {
         assertEquals(8, a.stats.value.tempHp)
         assertEquals(10, b.stats.value.tempHp)
         val entry = FightLog.entries.single()
-        assertEquals(de.luca.dnd_exchange.FightEventKind.NOTE, entry.event.kind)
-        assertEquals("Mira → A: 8 temporäre TP", entry.event.text)
+        assertEquals(de.luca.dnd_exchange.FightEventKind.TEMP_HP, entry.event.kind)
+        assertEquals("Mira → A: 8 temporäre TP", entry.event.describe())
 
+        FightLog.undo()
+        assertEquals(0, a.stats.value.tempHp)
+        assertEquals(10, b.stats.value.tempHp)
+        assertTrue(FightLog.entries.isEmpty())
+
+        // Multi-target temp HP records one entry per fighter and undoes together
+        FightLog.giveTempHp(listOf(a, b), 12, mira)
+        assertEquals(2, FightLog.entries.size)
+        assertEquals("Mira → 2 Kämpfer: 12 temporäre TP", FightLog.undoableEvents.describeAction())
         FightLog.undo()
         assertEquals(0, a.stats.value.tempHp)
         assertEquals(10, b.stats.value.tempHp)

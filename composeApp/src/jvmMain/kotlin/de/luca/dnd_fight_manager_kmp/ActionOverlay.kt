@@ -213,10 +213,11 @@ fun showActionOverlay(source: Fighter?, mode: ActionMode = ActionMode.DAMAGE, ta
         if (mode == ActionMode.TEMP_HP) {
             val sizeBefore = FightLog.entries.size
             FightLog.giveTempHp(activeTargets, number, currentSource)
-            if (FightLog.entries.size > sizeBefore && activeTargets.size >= 2) {
-                val entry = FightLog.undoable
-                val text = entry?.event?.text
-                if (text != null) Notices.show(text, action = entry.action)
+            if (FightLog.entries.size > sizeBefore) {
+                val events = FightLog.undoableEvents
+                if (events.size >= 2) {
+                    Notices.show(events.describeAction(), action = FightLog.undoable?.action)
+                }
             }
         } else {
             applyAmount(mode, currentSource, number, activeTargets.map { it to (selected[it.id] ?: Share.FULL) })

@@ -125,29 +125,103 @@ object FightLog {
 
     fun giveTempHp(targets: List<Fighter>, amount: Int, source: Fighter? = null) {
         if (amount <= 0) return
-        val changed = mutableListOf<Pair<Fighter, Int>>()
-        for (fighter in targets) {
-            if (!isPresent(fighter)) continue
-            val stats = fighter.stats.value
-            if (stats.hp == null || amount <= stats.tempHp) continue
-            changed += fighter to stats.tempHp
-            fighter.stats.value = stats.copy(tempHp = amount)
+        asOneAction {
+            for (fighter in targets) {
+                if (!isPresent(fighter)) continue
+                val stats = fighter.stats.value
+                if (stats.hp == null || amount <= stats.tempHp) continue
+                val oldTempHp = stats.tempHp
+                fighter.stats.value = stats.copy(tempHp = amount)
+                val actualSource = source?.takeUnless { it === fighter }
+                _entries.add(
+                    LogEntry(
+                        saved = FightEvent(round, FightEventKind.TEMP_HP, fighter.name.value, actualSource?.name?.value, amount = amount),
+                        target = fighter,
+                        source = actualSource,
+                        isPlayer = fighter.isPlayer,
+                        undo = {
+                            if (isPresent(fighter)) {
+                                fighter.stats.value = fighter.stats.value.copy(tempHp = oldTempHp)
+                            }
+                        },
+                        action = actionNumber()
+                    )
+                )
+            }
         }
-        if (changed.isEmpty()) return
-        val targetText = if (changed.size == 1) changed.single().first.name.value else "${changed.size} Kämpfer"
-        val actualSource = source?.takeUnless { changed.size == 1 && changed.single().first === it }
-        val who = if (actualSource != null) "${actualSource.name.value} → $targetText" else targetText
-        val text = "$who: $amount temporäre TP"
+    }
+
+    fun editStats(fighter: Fighter, new: CombatStats) {
+        val old = fighter.stats.value
+        asOneAction {
+            changeStats(fighter, FightEventKind.HP_SET, null, new)
+            if (old.armorClass != new.armorClass) {
+                _entries.add(
+                    LogEntry(
+                        saved = FightEvent(round, FightEventKind.STAT_CHANGED, fighter.name.value, amount = new.armorClass, hp = old.armorClass, text = "ac"),
+                        target = fighter,
+                        source = null,
+                        isPlayer = fighter.isPlayer,
+                        undo = {
+                            if (isPresent(fighter)) {
+                                fighter.stats.value = fighter.stats.value.copy(armorClass = old.armorClass)
+                            }
+                        },
+                        action = actionNumber()
+                    )
+                )
+            }
+            if (old.maxHp != new.maxHp) {
+                _entries.add(
+                    LogEntry(
+                        saved = FightEvent(round, FightEventKind.STAT_CHANGED, fighter.name.value, amount = new.maxHp, hp = old.maxHp, text = "max_hp"),
+                        target = fighter,
+                        source = null,
+                        isPlayer = fighter.isPlayer,
+                        undo = {
+                            if (isPresent(fighter)) {
+                                fighter.stats.value = fighter.stats.value.copy(maxHp = old.maxHp)
+                            }
+                        },
+                        action = actionNumber()
+                    )
+                )
+            }
+            if (old.tempHp != new.tempHp) {
+                _entries.add(
+                    LogEntry(
+                        saved = FightEvent(round, FightEventKind.TEMP_HP, fighter.name.value, amount = new.tempHp),
+                        target = fighter,
+                        source = null,
+                        isPlayer = fighter.isPlayer,
+                        undo = {
+                            if (isPresent(fighter)) {
+                                fighter.stats.value = fighter.stats.value.copy(tempHp = old.tempHp)
+                            }
+                        },
+                        action = actionNumber()
+                    )
+                )
+            }
+        }
+    }
+
+    fun changeCounter(fighter: Fighter, index: Int, updated: Counter) {
+        val list = fighter.counters.value
+        val old = list.getOrNull(index) ?: return
+        if (old == updated) return
+        fighter.counters.value = list.toMutableList().apply { set(index, updated) }
         _entries.add(
             LogEntry(
-                saved = FightEvent(round, FightEventKind.NOTE, fighter = null, text = text),
-                target = null,
-                source = actualSource,
-                isPlayer = false,
+                saved = FightEvent(round, FightEventKind.COUNTER_CHANGED, fighter.name.value, amount = updated.value, maxHp = updated.max, text = updated.name),
+                target = fighter,
+                source = null,
+                isPlayer = fighter.isPlayer,
                 undo = {
-                    changed.forEach { (fighter, oldTempHp) ->
-                        if (isPresent(fighter)) {
-                            fighter.stats.value = fighter.stats.value.copy(tempHp = oldTempHp)
+                    if (isPresent(fighter)) {
+                        val current = fighter.counters.value
+                        if (index in current.indices && current[index].name == old.name) {
+                            fighter.counters.value = current.toMutableList().apply { set(index, old) }
                         }
                     }
                 },

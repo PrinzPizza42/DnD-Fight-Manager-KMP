@@ -707,6 +707,32 @@ class FightLogTest {
     }
 
     @Test
+    fun editStatsLogsAcMaxHpAndTempHpWithCombinedUndo() {
+        val alrik = fighter("Alrik", hp = 20, maxHp = 20, tempHp = 0, armorClass = 15)
+
+        // Change AC, Max HP and Temp HP while HP stays unchanged
+        FightLog.editStats(alrik, CombatStats(armorClass = 18, maxHp = 25, hp = 20, tempHp = 6))
+        assertEquals(
+            listOf(
+                FightEvent(1, FightEventKind.STAT_CHANGED, "Alrik", amount = 18, hp = 15, text = "ac"),
+                FightEvent(1, FightEventKind.STAT_CHANGED, "Alrik", amount = 25, hp = 20, text = "max_hp"),
+                FightEvent(1, FightEventKind.TEMP_HP, "Alrik", amount = 6)
+            ),
+            FightLog.entries.map { it.event }
+        )
+
+        FightLog.undo()
+        assertEquals(CombatStats(armorClass = 15, maxHp = 20, hp = 20, tempHp = 0), alrik.stats.value)
+        assertTrue(FightLog.entries.isEmpty())
+
+        // Clearing AC logs STAT_CHANGED with amount = null
+        FightLog.editStats(alrik, CombatStats(armorClass = null, maxHp = 20, hp = 20, tempHp = 0))
+        assertEquals("Alrik: RK entfernt", FightLog.entries.single().event.describe())
+        FightLog.undo()
+        assertEquals(15, alrik.stats.value.armorClass)
+    }
+
+    @Test
     fun fightLogConsoleShowsNewestEntryAndAppendsAtBottom() {
         val mira = fighter("Mira", hp = 20, maxHp = 30, entityType = "PC")
         val goblin = fighter("Goblin", hp = 200, maxHp = 200)

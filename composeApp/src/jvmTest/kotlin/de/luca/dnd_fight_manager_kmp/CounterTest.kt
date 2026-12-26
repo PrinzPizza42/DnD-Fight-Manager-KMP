@@ -104,4 +104,25 @@ class CounterTest {
             screenshot("fighter-line-counters")
         }
     }
+
+    @Test
+    fun changeCounterLogsEventAndUndoes() {
+        val alrik = Fighter(
+            mutableStateOf("Alrik"),
+            counters = mutableStateOf(listOf(Counter("Zauberplatz", 3, 3, refills = false), Counter("Ki", 4, null, refills = false)))
+        ).also(GroupManager.freeGroup.value::addFighter)
+
+        FightLog.changeCounter(alrik, 0, Counter("Zauberplatz", 2, 3, refills = false))
+        assertEquals(2, alrik.counters.value[0].value)
+        assertEquals("Alrik: Zauberplatz 2/3", FightLog.entries.single().event.describe())
+
+        FightLog.changeCounter(alrik, 1, Counter("Ki", 3, null, refills = false))
+        assertEquals("Alrik: Ki 3", FightLog.entries.last().event.describe())
+
+        FightLog.undo()
+        assertEquals(4, alrik.counters.value[1].value)
+        FightLog.undo()
+        assertEquals(3, alrik.counters.value[0].value)
+        assertTrue(FightLog.entries.isEmpty())
+    }
 }

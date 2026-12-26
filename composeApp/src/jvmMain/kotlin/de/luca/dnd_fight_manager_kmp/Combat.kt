@@ -253,7 +253,7 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
             }
             fighter.counters.value.forEachIndexed { idx, counter ->
                 counterChip(counter) { updated ->
-                    fighter.counters.value = fighter.counters.value.toMutableList().apply { set(idx, updated) }
+                    FightLog.changeCounter(fighter, idx, updated)
                 }
             }
             smallButton("+ Zustand") { showActionOverlay(FightLog.currentFighter, ActionMode.CONDITION, listOf(fighter)) }
@@ -521,7 +521,7 @@ private fun showStatsOverlay(fighter: Fighter) = Overlay.showOverlay({
 
     fun apply() {
         val max = maxHp.text.toIntOrNull()
-        FightLog.changeStats(fighter, FightEventKind.HP_SET, null, CombatStats(armorClass.text.toIntOrNull(), max, hp.text.toIntOrNull() ?: max, tempHp.text.toIntOrNull() ?: 0))
+        FightLog.editStats(fighter, CombatStats(armorClass.text.toIntOrNull(), max, hp.text.toIntOrNull() ?: max, tempHp.text.toIntOrNull() ?: 0))
         fighter.skipWhenDown.value = skipWhenDown
         fighter.counters.value = counterDrafts.mapNotNull { it.toCounter() }.take(MAX_COUNTERS)
         closeOverlay()
