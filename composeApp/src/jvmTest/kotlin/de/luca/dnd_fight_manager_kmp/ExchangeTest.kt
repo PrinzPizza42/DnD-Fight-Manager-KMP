@@ -215,17 +215,31 @@ class ExchangeTest {
         assertNull(result.toProperties().getProperty("isShortLog"))
         val withEvents = result.copy(
             events = listOf(
-                FightEvent(1, FightEventKind.DAMAGE, "Boss", "Liufre", 12, 28, 40),
+                FightEvent(1, FightEventKind.DAMAGE, "Boss", "Liufre", 12, 28, 40, absorbed = 4),
+                FightEvent(1, FightEventKind.DAMAGE, "Ork", "Liufre", 18, 0, 15, overkill = 6),
                 FightEvent(1, FightEventKind.HEALING, "Mira", null, 5, 17, 20),
+                FightEvent(1, FightEventKind.REVIVED, "Mira", "Cleric", 5, 5, 20),
+                FightEvent(1, FightEventKind.DEATH_SAVE, "Mira", amount = 2, text = "success"),
+                FightEvent(1, FightEventKind.TEMP_HP, "Mira", "Bard", amount = 8),
                 FightEvent(2, FightEventKind.HP_SET, "Boss", hp = 10, maxHp = 40),
+                FightEvent(2, FightEventKind.STAT_CHANGED, "Boss", amount = 18, hp = 15, text = "ac"),
+                FightEvent(2, FightEventKind.COUNTER_CHANGED, "Mira", amount = 2, maxHp = 3, text = "Zauberplatz"),
                 FightEvent(2, FightEventKind.CONDITION_ADDED, "Boss", "Liufre", amount = 3, text = "Vergiftet"),
-                FightEvent(2, FightEventKind.CONDITION_REMOVED, "Boss", text = "Vergiftet"),
+                FightEvent(2, FightEventKind.CONDITION_REMOVED, "Boss", amount = 1, text = "Vergiftet"),
                 FightEvent(3, FightEventKind.JOINED, "Ork"),
                 FightEvent(3, FightEventKind.LEFT, "Ork"),
                 FightEvent(3, FightEventKind.NOTE, null, text = "Die Brücke = stürzt ein")
             ),
             isShortLog = true
         )
+        val props = withEvents.toProperties()
+        assertEquals("1", props.getProperty("formatVersion"))
+        assertEquals("4", props.getProperty("event.0.absorbed"))
+        assertNull(props.getProperty("event.0.overkill"))
+        assertNull(props.getProperty("event.1.absorbed"))
+        assertEquals("6", props.getProperty("event.1.overkill"))
+        assertNull(props.getProperty("event.2.absorbed"))
+        assertNull(props.getProperty("event.2.overkill"))
         folder.send(withEvents)
         assertEquals(withEvents, folder.waitingResults().single().result.getOrThrow())
 

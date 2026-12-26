@@ -60,6 +60,10 @@ private val LOG_ROUND = Color(0xFFD6B36A)
 private val LOG_NAME = Color(0xFFF5F5F4)
 private val LOG_DAMAGE = Color(0xFFF87171)
 private val LOG_HEALING = Color(0xFF4ADE80)
+private val LOG_TEMP_HP = Color(0xFF38BDF8)
+private val LOG_DEATH_SAVE_OK = Color(0xFF4ADE80)
+private val LOG_DEATH_SAVE_FAIL = Color(0xFFF87171)
+private val LOG_STAT = Color(0xFF93C5FD)
 private val LOG_CONDITION = Color(0xFFC4B5FD)
 private val LOG_NOTE = Color(0xFFFCD34D)
 
@@ -69,13 +73,53 @@ internal fun FightEvent.describe(): String {
     val cause = text?.takeIf { it.isNotBlank() }?.let { " ($it)" }.orEmpty()
     return when (kind) {
         FightEventKind.DAMAGE -> {
-            val after = if (hp == 0) "gefallen" else hpText
-            "$who: ${listOfNotNull("${amount ?: 0} Schaden$cause", after).joinToString(", ")}"
+            val detail = listOfNotNull(
+                text?.takeIf { it.isNotBlank() },
+                absorbed?.takeIf { it > 0 }?.let { "$it durch Temp. TP" }
+            ).joinToString(", ")
+            val detailText = if (detail.isNotEmpty()) " ($detail)" else ""
+            val after = when {
+                hp == 0 && (overkill ?: 0) > 0 -> "gefallen ($overkill Überschuss)"
+                hp == 0 -> "gefallen"
+                else -> hpText
+            }
+            "$who: ${listOfNotNull("${amount ?: 0} Schaden$detailText", after).joinToString(", ")}"
         }
         FightEventKind.HEALING -> {
             "$who: ${listOfNotNull("${amount ?: 0} geheilt$cause", hpText).joinToString(", ")}"
         }
+        FightEventKind.REVIVED -> {
+            val detail = listOfNotNull(amount?.let { "+$it TP" }, text?.takeIf { it.isNotBlank() }).joinToString(", ")
+            val label = if (detail.isNotEmpty()) "wiederbelebt ($detail)" else "wiederbelebt"
+            "$who: ${listOfNotNull(label, hpText).joinToString(", ")}"
+        }
+        FightEventKind.DEATH_SAVE -> {
+            val isSuccess = text == "success"
+            val count = amount ?: 0
+            val status = if (count >= 3) (if (isSuccess) ", stabil" else ", tot") else ""
+            "$who: Rettungswurf ${if (isSuccess) "geschafft" else "fehlgeschlagen"} ($count/3$status)"
+        }
+        FightEventKind.TEMP_HP -> {
+            if ((amount ?: 0) > 0) "$who: $amount temporäre TP" else "$who: keine temporären TP mehr"
+        }
         FightEventKind.HP_SET -> "$who: ${hpText.orEmpty()}"
+        FightEventKind.STAT_CHANGED -> {
+            val statLabel = when (text) {
+                "ac" -> "RK"
+                "max_hp" -> "Max. TP"
+                else -> text.orEmpty()
+            }
+            val change = when {
+                hp != null && amount != null -> "$hp → $amount"
+                amount != null -> "$amount"
+                else -> "entfernt"
+            }
+            "$who: $statLabel $change"
+        }
+        FightEventKind.COUNTER_CHANGED -> {
+            val value = maxHp?.let { "${amount ?: 0}/$it" } ?: "${amount ?: 0}"
+            "$who: ${text.orEmpty()} $value"
+        }
         FightEventKind.CONDITION_ADDED -> {
             val duration = when (amount) {
                 null -> ""
@@ -84,7 +128,9 @@ internal fun FightEvent.describe(): String {
             }
             "$who: ${text.orEmpty()}$duration"
         }
-        FightEventKind.CONDITION_REMOVED -> "$who: nicht mehr ${text.orEmpty()}"
+        FightEventKind.CONDITION_REMOVED -> {
+            if (amount == 1) "$who: ${text.orEmpty()} vorbei" else "$who: nicht mehr ${text.orEmpty()}"
+        }
         FightEventKind.JOINED -> "${fighter.orEmpty()} kommt dazu"
         FightEventKind.LEFT -> "${fighter.orEmpty()} verlässt den Kampf"
         FightEventKind.NOTE -> "Notiz: ${text.orEmpty()}"
@@ -100,6 +146,8 @@ internal fun List<FightEvent>.describeAction(): String {
         val what = when (kind) {
             FightEventKind.DAMAGE -> "${amountRange()} Schaden"
             FightEventKind.HEALING -> "${amountRange()} geheilt"
+            FightEventKind.REVIVED -> "wiederbelebt"
+            FightEventKind.TEMP_HP -> "${amountRange()} temporäre TP"
             FightEventKind.CONDITION_ADDED -> if (all { it.text == first().text }) {
                 val duration = when (first().amount) {
                     null -> ""
@@ -158,6 +206,36 @@ internal fun FightEvent.describeStyled(): AnnotatedString {
             }
             FightEventKind.HEALING -> {
                 stylePart("${amount ?: 0} geheilt", SpanStyle(color = LOG_HEALING))
+            }
+            FightEventKind.REVIVED -> {
+                stylePart("wiederbelebt", SpanStyle(color = LOG_HEALING, fontWeight = FontWeight.Bold))
+            }
+            FightEventKind.DEATH_SAVE -> {
+                val isSuccess = text == "success"
+                val count = amount ?: 0
+                val color = if (isSuccess) LOG_DEATH_SAVE_OK else LOG_DEATH_SAVE_FAIL
+                val style = if (count >= 3) SpanStyle(color = color, fontWeight = FontWeight.Bold) else SpanStyle(color = color)
+                stylePart("Rettungswurf ${if (isSuccess) "geschafft" else "fehlgeschlagen"}", style)
+            }
+            FightEventKind.TEMP_HP -> {
+                if ((amount ?: 0) > 0) stylePart("$amount temporäre TP", SpanStyle(color = LOG_TEMP_HP))
+            }
+            FightEventKind.STAT_CHANGED -> {
+                val statLabel = when (text) {
+                    "ac" -> "RK"
+                    "max_hp" -> "Max. TP"
+                    else -> text.orEmpty()
+                }
+                val change = when {
+                    hp != null && amount != null -> "$hp → $amount"
+                    amount != null -> "$amount"
+                    else -> "entfernt"
+                }
+                stylePart("$statLabel $change", SpanStyle(color = LOG_STAT))
+            }
+            FightEventKind.COUNTER_CHANGED -> {
+                val value = maxHp?.let { "${amount ?: 0}/$it" } ?: "${amount ?: 0}"
+                stylePart("${text.orEmpty()} $value", SpanStyle(color = LOG_STAT))
             }
             FightEventKind.CONDITION_ADDED, FightEventKind.CONDITION_REMOVED -> {
                 stylePart(text, SpanStyle(color = LOG_CONDITION))

@@ -331,17 +331,45 @@ class FightLogTest {
     fun describeFormatsEveryEventKind() {
         assertEquals("Liufre → Boss: 12 Schaden, TP 28/40", FightEvent(2, FightEventKind.DAMAGE, "Boss", "Liufre", 12, 28, 40).describe())
         assertEquals("Liufre → Boss: 12 Schaden, gefallen", FightEvent(2, FightEventKind.DAMAGE, "Boss", "Liufre", 12, 0, 40).describe())
+        assertEquals("Mira → Alrik: 10 Schaden (6 durch Temp. TP), TP 16/20", FightEvent(2, FightEventKind.DAMAGE, "Alrik", "Mira", 10, 16, 20, absorbed = 6).describe())
+        assertEquals("Mira → Alrik: 10 Schaden (Brennend, 4 durch Temp. TP), TP 14/20", FightEvent(2, FightEventKind.DAMAGE, "Alrik", "Mira", 10, 14, 20, text = "Brennend", absorbed = 4).describe())
+        assertEquals("Mira → Alrik: 18 Schaden, gefallen (6 Überschuss)", FightEvent(2, FightEventKind.DAMAGE, "Alrik", "Mira", 18, 0, 20, overkill = 6).describe())
         assertEquals("Mira: 5 Schaden (Brennend), TP 15/20", FightEvent(2, FightEventKind.DAMAGE, "Mira", null, 5, 15, 20, text = "Brennend").describe())
         assertEquals("Mira: 5 geheilt, TP 17/20", FightEvent(2, FightEventKind.HEALING, "Mira", null, 5, 17, 20).describe())
         assertEquals("Mira: 5 geheilt (Regeneration), TP 17/20", FightEvent(2, FightEventKind.HEALING, "Mira", null, 5, 17, 20, text = "Regeneration").describe())
+        assertEquals("Mira → Alrik: wiederbelebt (+5 TP), TP 5/20", FightEvent(2, FightEventKind.REVIVED, "Alrik", "Mira", 5, 5, 20).describe())
+        assertEquals("Alrik: wiederbelebt (+3 TP, Regeneration), TP 3/20", FightEvent(2, FightEventKind.REVIVED, "Alrik", null, 3, 3, 20, text = "Regeneration").describe())
+        assertEquals("Alrik: wiederbelebt, TP 5/20", FightEvent(2, FightEventKind.REVIVED, "Alrik", null, null, 5, 20).describe())
+        assertEquals("Alrik: Rettungswurf geschafft (1/3)", FightEvent(2, FightEventKind.DEATH_SAVE, "Alrik", amount = 1, text = "success").describe())
+        assertEquals("Alrik: Rettungswurf geschafft (3/3, stabil)", FightEvent(2, FightEventKind.DEATH_SAVE, "Alrik", amount = 3, text = "success").describe())
+        assertEquals("Alrik: Rettungswurf fehlgeschlagen (2/3)", FightEvent(2, FightEventKind.DEATH_SAVE, "Alrik", amount = 2, text = "failure").describe())
+        assertEquals("Alrik: Rettungswurf fehlgeschlagen (3/3, tot)", FightEvent(2, FightEventKind.DEATH_SAVE, "Alrik", amount = 3, text = "failure").describe())
+        assertEquals("Mira → Alrik: 8 temporäre TP", FightEvent(2, FightEventKind.TEMP_HP, "Alrik", "Mira", amount = 8).describe())
+        assertEquals("Alrik: keine temporären TP mehr", FightEvent(2, FightEventKind.TEMP_HP, "Alrik", amount = 0).describe())
         assertEquals("Boss: TP 10/40", FightEvent(2, FightEventKind.HP_SET, "Boss", null, null, 10, 40).describe())
+        assertEquals("Alrik: RK 15 → 18", FightEvent(2, FightEventKind.STAT_CHANGED, "Alrik", amount = 18, hp = 15, text = "ac").describe())
+        assertEquals("Alrik: RK 15", FightEvent(2, FightEventKind.STAT_CHANGED, "Alrik", amount = 15, text = "ac").describe())
+        assertEquals("Alrik: RK entfernt", FightEvent(2, FightEventKind.STAT_CHANGED, "Alrik", hp = 15, text = "ac").describe())
+        assertEquals("Alrik: Max. TP 20 → 25", FightEvent(2, FightEventKind.STAT_CHANGED, "Alrik", amount = 25, hp = 20, text = "max_hp").describe())
+        assertEquals("Alrik: Zauberplatz 2/3", FightEvent(2, FightEventKind.COUNTER_CHANGED, "Alrik", amount = 2, maxHp = 3, text = "Zauberplatz").describe())
+        assertEquals("Alrik: Ki 4", FightEvent(2, FightEventKind.COUNTER_CHANGED, "Alrik", amount = 4, text = "Ki").describe())
         assertEquals("Liufre → Boss: Vergiftet (3 Züge)", FightEvent(2, FightEventKind.CONDITION_ADDED, "Boss", "Liufre", 3, text = "Vergiftet").describe())
         assertEquals("Liufre → Boss: Vergiftet (1 Zug)", FightEvent(2, FightEventKind.CONDITION_ADDED, "Boss", "Liufre", 1, text = "Vergiftet").describe())
         assertEquals("Liufre → Boss: Vergiftet", FightEvent(2, FightEventKind.CONDITION_ADDED, "Boss", "Liufre", null, text = "Vergiftet").describe())
         assertEquals("Boss: nicht mehr Vergiftet", FightEvent(2, FightEventKind.CONDITION_REMOVED, "Boss", text = "Vergiftet").describe())
+        assertEquals("Goblin: Vergiftet vorbei", FightEvent(2, FightEventKind.CONDITION_REMOVED, "Goblin", amount = 1, text = "Vergiftet").describe())
         assertEquals("Ork kommt dazu", FightEvent(2, FightEventKind.JOINED, "Ork").describe())
         assertEquals("Ork verlässt den Kampf", FightEvent(2, FightEventKind.LEFT, "Ork").describe())
         assertEquals("Notiz: Die Brücke stürzt ein", FightEvent(3, FightEventKind.NOTE, null, text = "Die Brücke stürzt ein").describe())
+
+        assertEquals(
+            "Mira → 3 Kämpfer: 8 temporäre TP",
+            List(3) { FightEvent(1, FightEventKind.TEMP_HP, "K$it", "Mira", amount = 8) }.describeAction()
+        )
+        assertEquals(
+            "Mira → 2 Kämpfer: wiederbelebt",
+            List(2) { FightEvent(1, FightEventKind.REVIVED, "K$it", "Mira", amount = 5, hp = 5, maxHp = 20) }.describeAction()
+        )
     }
 
     @Test
@@ -554,12 +582,22 @@ class FightLogTest {
         val events = listOf(
             FightEvent(2, FightEventKind.DAMAGE, "Boss", "Liufre", 12, 28, 40),
             FightEvent(2, FightEventKind.DAMAGE, "Boss", "Liufre", 12, 0, 40),
+            FightEvent(2, FightEventKind.DAMAGE, "Boss", "Liufre", 18, 0, 40, absorbed = 4, overkill = 6),
             FightEvent(2, FightEventKind.HEALING, "Mira", null, 5, 17, 20),
+            FightEvent(2, FightEventKind.REVIVED, "Mira", "Cleric", 5, 5, 20),
+            FightEvent(2, FightEventKind.DEATH_SAVE, "Mira", amount = 3, text = "success"),
+            FightEvent(2, FightEventKind.DEATH_SAVE, "Mira", amount = 2, text = "failure"),
+            FightEvent(2, FightEventKind.TEMP_HP, "Mira", "Bard", amount = 8),
+            FightEvent(2, FightEventKind.TEMP_HP, "Mira", amount = 0),
             FightEvent(2, FightEventKind.HP_SET, "Boss", null, null, 10, 40),
+            FightEvent(2, FightEventKind.STAT_CHANGED, "Boss", amount = 18, hp = 15, text = "ac"),
+            FightEvent(2, FightEventKind.STAT_CHANGED, "Boss", amount = 25, text = "max_hp"),
+            FightEvent(2, FightEventKind.COUNTER_CHANGED, "Mira", amount = 2, maxHp = 3, text = "Zauberplatz"),
             FightEvent(2, FightEventKind.CONDITION_ADDED, "Boss", "Liufre", 3, text = "Vergiftet"),
             FightEvent(2, FightEventKind.CONDITION_ADDED, "Boss", "Liufre", 1, text = "Vergiftet"),
             FightEvent(2, FightEventKind.CONDITION_ADDED, "Boss", "Liufre", null, text = "Vergiftet"),
             FightEvent(2, FightEventKind.CONDITION_REMOVED, "Boss", text = "Vergiftet"),
+            FightEvent(2, FightEventKind.CONDITION_REMOVED, "Boss", amount = 1, text = "Vergiftet"),
             FightEvent(2, FightEventKind.JOINED, "Ork"),
             FightEvent(2, FightEventKind.LEFT, "Ork"),
             FightEvent(3, FightEventKind.NOTE, null, text = "Die Brücke stürzt ein"),
@@ -568,6 +606,45 @@ class FightLogTest {
         for (event in events) {
             assertEquals(event.describe(), event.describeStyled().text)
         }
+    }
+
+    @Test
+    fun saveAndLoadPreservesExtendedEventKindsAbsorbedOverkillAndOldNineFieldLines() {
+        fighter("Alrik", hp = 20, entityType = "PC")
+        val events = listOf(
+            FightEvent(1, FightEventKind.DAMAGE, "Alrik", "Ork", 10, 16, 20, absorbed = 6),
+            FightEvent(1, FightEventKind.DAMAGE, "Alrik", "Ork", 22, 0, 20, overkill = 6),
+            FightEvent(1, FightEventKind.DEATH_SAVE, "Alrik", amount = 1, text = "success"),
+            FightEvent(2, FightEventKind.REVIVED, "Alrik", "Mira", 5, 5, 20),
+            FightEvent(2, FightEventKind.TEMP_HP, "Alrik", "Mira", amount = 8),
+            FightEvent(2, FightEventKind.STAT_CHANGED, "Alrik", amount = 18, hp = 15, text = "ac"),
+            FightEvent(2, FightEventKind.COUNTER_CHANGED, "Alrik", amount = 2, maxHp = 3, text = "Zauberplatz")
+        )
+        FightLog.restore(2, events.map { LogEntry(it, null, null, true, null) }, currentRound = 1)
+        Data.save("extended-events")
+
+        val lines = File(saveFolder(), "extended-events.txt").readLines().filter { it.startsWith("L,") }
+        // Lines without absorbed/overkill stay 9 fields
+        assertEquals(9, lines[2].removePrefix("L,").split(",").size)
+        // Lines with absorbed/overkill have 11 fields
+        assertEquals(11, lines[0].removePrefix("L,").split(",").size)
+        assertEquals(11, lines[1].removePrefix("L,").split(",").size)
+
+        FightLog.clear()
+        Data.load("extended-events")
+        assertEquals(events, FightLog.entries.map { it.event })
+
+        // Old 9-field log line still loads cleanly
+        File(saveFolder(), "old-nine-field-log.txt").writeText("""
+            Free;;1.0,1.0,1.0,1.0;;id
+            {{
+            }}
+            Log:2
+            L,false,1,DAMAGE,Ork,Mira,7,13,20,
+            Notepad:
+        """.trimIndent())
+        Data.load("old-nine-field-log")
+        assertEquals(listOf(FightEvent(1, FightEventKind.DAMAGE, "Ork", "Mira", 7, 13, 20)), FightLog.entries.map { it.event })
     }
 
     @Test

@@ -651,7 +651,8 @@ object Data {
 
     private fun LogEntry.toLogLine(): String {
         val e = event
-        val fields = listOf(isPlayer, e.round, e.kind, e.fighter, e.source, e.amount, e.hp, e.maxHp, e.text)
+        val base = listOf(isPlayer, e.round, e.kind, e.fighter, e.source, e.amount, e.hp, e.maxHp, e.text)
+        val fields = if (e.absorbed != null || e.overkill != null) base + listOf(e.absorbed, e.overkill) else base
         return LOG_ENTRY_PREFIX + fields.joinToString(",") { value ->
             value?.let { URLEncoder.encode(it.toString(), Charsets.UTF_8) }.orEmpty()
         }
@@ -674,7 +675,9 @@ object Data {
             amount = parts[5].toIntOrNull(),
             hp = parts[6].toIntOrNull(),
             maxHp = parts[7].toIntOrNull(),
-            text = parts[8].ifEmpty { null }
+            text = parts[8].ifEmpty { null },
+            absorbed = parts.getOrNull(9)?.toIntOrNull(),
+            overkill = parts.getOrNull(10)?.toIntOrNull()
         )
         return LogEntry(saved = event, target = null, source = null, isPlayer = isPlayer, undo = null)
     }
