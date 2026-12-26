@@ -648,6 +648,65 @@ class FightLogTest {
     }
 
     @Test
+    fun reviveFromZeroHpLogsRevivedAndUndoes() {
+        val mira = fighter("Mira", hp = 20, entityType = "PC")
+        val alrik = fighter("Alrik", hp = 0, maxHp = 20, entityType = "PC")
+        alrik.deathSaves.value = DeathSaves(successes = 2, failures = 1)
+
+        FightLog.changeStats(alrik, FightEventKind.HEALING, 5, alrik.stats.value.heal(5), source = mira)
+        assertEquals(FightEvent(1, FightEventKind.REVIVED, "Alrik", "Mira", 5, 5, 20), FightLog.entries.single().event)
+        assertEquals(DeathSaves(), alrik.deathSaves.value)
+
+        FightLog.undo()
+        assertEquals(0, alrik.stats.value.hp)
+        assertEquals(DeathSaves(2, 1), alrik.deathSaves.value)
+        assertTrue(FightLog.entries.isEmpty())
+
+        // Also via HP_SET
+        FightLog.changeStats(alrik, FightEventKind.HP_SET, null, alrik.stats.value.copy(hp = 4))
+        assertEquals(FightEvent(1, FightEventKind.REVIVED, "Alrik", null, null, 4, 20), FightLog.entries.single().event)
+        FightLog.undo()
+        assertEquals(0, alrik.stats.value.hp)
+    }
+
+    @Test
+    fun absorbedTempHpAndOverkillAreRecordedOnlyWhenApplicable() {
+        val mira = fighter("Mira", hp = 20, entityType = "PC")
+        val alrik = fighter("Alrik", hp = 20, maxHp = 20, tempHp = 6)
+
+        FightLog.changeStats(alrik, FightEventKind.DAMAGE, 10, alrik.stats.value.damage(10), source = mira)
+        assertEquals(FightEvent(1, FightEventKind.DAMAGE, "Alrik", "Mira", 10, 16, 20, absorbed = 6), FightLog.entries.last().event)
+
+        // Overkill reduces from 16 to 0 with 22 damage -> 6 overkill
+        FightLog.changeStats(alrik, FightEventKind.DAMAGE, 22, alrik.stats.value.damage(22), source = mira)
+        assertEquals(FightEvent(1, FightEventKind.DAMAGE, "Alrik", "Mira", 22, 0, 20, overkill = 6), FightLog.entries.last().event)
+
+        // Already at 0 HP -> no overkill recorded
+        FightLog.changeStats(alrik, FightEventKind.DAMAGE, 10, alrik.stats.value.damage(10), source = mira)
+        assertNull(FightLog.entries.last().event.overkill)
+    }
+
+    @Test
+    fun setDeathSavesLogsIncreasesOnlyAndUndoes() {
+        val alrik = fighter("Alrik", hp = 0, maxHp = 20, entityType = "PC")
+
+        FightLog.setDeathSaves(alrik, DeathSaves(successes = 1, failures = 0))
+        assertEquals(FightEvent(1, FightEventKind.DEATH_SAVE, "Alrik", amount = 1, text = "success"), FightLog.entries.single().event)
+
+        // Decreasing updates silently without adding a log entry
+        FightLog.setDeathSaves(alrik, DeathSaves(successes = 0, failures = 0))
+        assertEquals(1, FightLog.entries.size)
+        assertEquals(DeathSaves(0, 0), alrik.deathSaves.value)
+
+        FightLog.setDeathSaves(alrik, DeathSaves(successes = 0, failures = 2))
+        assertEquals(FightEvent(1, FightEventKind.DEATH_SAVE, "Alrik", amount = 2, text = "failure"), FightLog.entries.last().event)
+
+        FightLog.undo()
+        assertEquals(DeathSaves(0, 0), alrik.deathSaves.value)
+        assertEquals(1, FightLog.entries.size)
+    }
+
+    @Test
     fun fightLogConsoleShowsNewestEntryAndAppendsAtBottom() {
         val mira = fighter("Mira", hp = 20, maxHp = 30, entityType = "PC")
         val goblin = fighter("Goblin", hp = 200, maxHp = 200)

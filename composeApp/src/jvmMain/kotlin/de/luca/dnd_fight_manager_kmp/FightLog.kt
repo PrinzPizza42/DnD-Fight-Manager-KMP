@@ -65,9 +65,20 @@ object FightLog {
 
         // Compare by identity because Fighter is a data class and two creatures can have equal fields
         val actualSource = source?.takeUnless { it === fighter }
+        val isRevive = old.hp == 0 && new.hp > 0 && (kind == FightEventKind.HEALING || kind == FightEventKind.HP_SET)
+        val effectiveKind = if (isRevive) FightEventKind.REVIVED else kind
+        val absorbed = if (kind == FightEventKind.DAMAGE && amount != null && amount > 0) {
+            minOf(old.tempHp, amount).takeIf { it > 0 }
+        } else null
+        val hpDamage = if (kind == FightEventKind.DAMAGE && amount != null && amount > 0) {
+            amount - (absorbed ?: 0)
+        } else 0
+        val overkill = if (kind == FightEventKind.DAMAGE && old.hp > 0 && new.hp == 0 && hpDamage > old.hp) {
+            hpDamage - old.hp
+        } else null
         _entries.add(
             LogEntry(
-                saved = FightEvent(round, kind, fighter.name.value, actualSource?.name?.value, amount, new.hp, new.maxHp, text = cause),
+                saved = FightEvent(round, effectiveKind, fighter.name.value, actualSource?.name?.value, amount, new.hp, new.maxHp, text = cause, absorbed = absorbed, overkill = overkill),
                 target = fighter,
                 source = actualSource,
                 isPlayer = fighter.isPlayer,
@@ -80,6 +91,31 @@ object FightLog {
                             maxHp = if (kind == FightEventKind.HP_SET) old.maxHp else current.maxHp
                         )
                         fighter.deathSaves.value = oldSaves
+                    }
+                },
+                action = actionNumber()
+            )
+        )
+    }
+
+    fun setDeathSaves(fighter: Fighter, next: DeathSaves) {
+        val old = fighter.deathSaves.value
+        if (old == next) return
+        fighter.deathSaves.value = next
+        val (text, newCount) = when {
+            next.successes > old.successes -> "success" to next.successes
+            next.failures > old.failures -> "failure" to next.failures
+            else -> return
+        }
+        _entries.add(
+            LogEntry(
+                saved = FightEvent(round, FightEventKind.DEATH_SAVE, fighter.name.value, amount = newCount, text = text),
+                target = fighter,
+                source = null,
+                isPlayer = fighter.isPlayer,
+                undo = {
+                    if (isPresent(fighter)) {
+                        fighter.deathSaves.value = old
                     }
                 },
                 action = actionNumber()

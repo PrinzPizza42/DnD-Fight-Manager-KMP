@@ -410,4 +410,38 @@ class NoticeTest {
         repeat(4) { advanceTurn() }
         assertEquals(64, b.stats.value.hp)
     }
+
+    @Test
+    fun concentrationCheckTriggersWithCorrectDcAndSkipsAtZeroHp() {
+        assertEquals(10, concentrationDc(8))
+        assertEquals(10, concentrationDc(20))
+        assertEquals(15, concentrationDc(30))
+
+        val mira = fighter("Mira", hp = 50, maxHp = 50, skip = false)
+        mira.conditions.value = listOf(Condition("Konzentration (Segen)", null))
+
+        applyAmount(ActionMode.DAMAGE, null, 8, listOf(mira to Share.FULL))
+        assertEquals(listOf("Mira: Konzentrationswurf (SG 10)"), Notices.all.map { it.text })
+
+        Notices.clear()
+        applyAmount(ActionMode.DAMAGE, null, 30, listOf(mira to Share.FULL))
+        assertEquals(listOf("Mira: Konzentrationswurf (SG 15)"), Notices.all.map { it.text })
+
+        // Lethal hit drops to 0 HP -> no concentration reminder
+        Notices.clear()
+        applyAmount(ActionMode.DAMAGE, null, 20, listOf(mira to Share.FULL))
+        assertEquals(0, mira.stats.value.hp)
+        assertTrue(Notices.all.none { "Konzentrationswurf" in it.text })
+
+        // Automatic condition damage also triggers concentration reminder
+        clear()
+        fighter("A", hp = 20)
+        val caster = fighter("Caster", hp = 40, maxHp = 40, skip = false)
+        caster.conditions.value = listOf(
+            Condition("konzentration", null),
+            Condition("Brennend", null, ConditionEffect(false, 24))
+        )
+        advanceTurn()
+        assertTrue(Notices.all.any { it.text == "Caster: Konzentrationswurf (SG 12)" })
+    }
 }

@@ -92,6 +92,23 @@ fun showFallen(fallen: List<Fighter>) {
     Notices.show(text, action = FightLog.undoable?.action)
 }
 
+internal fun concentrationDc(damage: Int): Int = maxOf(10, damage / 2)
+
+internal fun isConcentrating(fighter: Fighter): Boolean {
+    val index = GroupManager.fighters.indexOfFirst { it === fighter }
+    val isTurnOver = index >= 0 && index < GroupManager.currentIndex
+    return fighter.conditions.value.any { condition ->
+        val remaining = condition.remaining(isTurnOver)
+        (remaining == null || remaining > 0) && condition.name.startsWith("Konzentration", ignoreCase = true)
+    }
+}
+
+fun showConcentrationCheck(fighter: Fighter, damage: Int) {
+    if (damage > 0 && (fighter.stats.value.hp ?: 0) > 0 && isConcentrating(fighter)) {
+        Notices.show("${fighter.name.value}: Konzentrationswurf (SG ${concentrationDc(damage)})")
+    }
+}
+
 private val EVENT_LINE = Regex("""^runde\s+(\d+)\s*:\s*(.+)$""", RegexOption.IGNORE_CASE)
 
 internal fun eventIn(line: String): Pair<Int, String>? {
@@ -158,6 +175,7 @@ private fun applyEffects(fighter: Fighter, atEnd: Boolean) {
                     if (currentHp == 0) continue
                     val updated = stats.damage(amount)
                     FightLog.changeStats(fighter, FightEventKind.DAMAGE, amount, updated, cause = condition.name)
+                    showConcentrationCheck(fighter, amount)
                     applied += "$amount Schaden (${condition.name})"
                 }
             }

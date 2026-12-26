@@ -145,4 +145,18 @@ class EndFightTest {
         assertEquals(listOf("Mira"), result.fighters.map { it.name })
         assertTrue(result.outcomes.isEmpty())
     }
+
+    @Test
+    fun playerRevivedHidesHpAndMaxHpInFightResult() {
+        start(participant("1", "Mira", "PC", stats = CombatStats(maxHp = 20, hp = 0)), participant("2", "Cleric", "PC"))
+        val mira = fighter("Mira")
+        val cleric = fighter("Cleric")
+        FightLog.changeStats(mira, FightEventKind.HEALING, 5, mira.stats.value.heal(5), cleric)
+
+        val result = fightResult("x", true, false, emptyMap(), withEvents = true)
+        assertEquals(
+            listOf(FightEvent(1, FightEventKind.REVIVED, "Mira", "Cleric", amount = 5, hp = null, maxHp = null)),
+            result.events
+        )
+    }
 }

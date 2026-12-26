@@ -239,7 +239,7 @@ class CombatTest {
             waitFor("overlay closed") { !Overlay.isActive }
             assertEquals(1, pc.stats.value.hp)
             assertEquals(DeathSaves(), pc.deathSaves.value)
-            assertEquals(listOf(FightEventKind.HEALING), FightLog.entries.map { it.event.kind })
+            assertEquals(listOf(FightEventKind.DEATH_SAVE, FightEventKind.REVIVED), FightLog.entries.map { it.event.kind })
 
             FightLog.undo()
             frames()
@@ -251,6 +251,11 @@ class CombatTest {
             waitForText("Mira wiederbeleben?")
             click("Nur stabil")
             waitFor("overlay closed") { !Overlay.isActive }
+
+            FightLog.undo()
+            frames()
+            assertEquals(DeathSaves(successes = 0, failures = 0), pc.deathSaves.value)
+            assertTrue(FightLog.entries.isEmpty())
 
             pc.deathSaves.value = DeathSaves(successes = 0, failures = 3)
             frames()

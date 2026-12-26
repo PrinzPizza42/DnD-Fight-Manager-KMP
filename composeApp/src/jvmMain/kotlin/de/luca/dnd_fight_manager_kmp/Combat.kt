@@ -208,6 +208,7 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
                 val oldHp = fighter.stats.value.hp
                 val updated = change(fighter.stats.value, number)
                 FightLog.changeStats(fighter, kind, number, updated, source)
+                if(kind == FightEventKind.DAMAGE) showConcentrationCheck(fighter, number)
                 if(oldHp != null && oldHp > 0 && updated.hp == 0) showFallen(listOf(fighter))
                 amount = ""
                 chosen = null
@@ -235,7 +236,7 @@ fun combatLine(fighter: Fighter, isTurnOver: Boolean) {
                     fighter.deathSaves.value,
                     onChange = { next ->
                         val prev = fighter.deathSaves.value
-                        fighter.deathSaves.value = next
+                        FightLog.setDeathSaves(fighter, next)
                         if (prev.successes < 3 && next.successes == 3 && next.failures < 3) {
                             showReviveOverlay(fighter)
                         }

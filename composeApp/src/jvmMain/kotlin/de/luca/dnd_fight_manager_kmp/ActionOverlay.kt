@@ -84,6 +84,7 @@ fun applyAmount(mode: ActionMode, source: Fighter?, amount: Int, targets: List<P
             val updated = if (mode == ActionMode.DAMAGE) stats.damage(value) else stats.heal(value)
             val kind = if (mode == ActionMode.DAMAGE) FightEventKind.DAMAGE else FightEventKind.HEALING
             FightLog.changeStats(fighter, kind, value, updated, source)
+            if (mode == ActionMode.DAMAGE && value > 0) showConcentrationCheck(fighter, value)
             if (mode == ActionMode.DAMAGE && oldHp > 0 && updated.hp == 0) fallen += fighter
         }
     }
