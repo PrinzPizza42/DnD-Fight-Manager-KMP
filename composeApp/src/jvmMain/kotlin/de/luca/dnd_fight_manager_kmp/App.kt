@@ -371,7 +371,7 @@ fun extraMenusPopup() {
     ) {
         Button(content = {Text("Extra Funktionen")}, onClick = {})
         ExposedDropdownMenu(
-            modifier = Modifier.width(360.dp),
+            modifier = Modifier.width(440.dp),
             expanded = expanded.value,
             onDismissRequest = {
                 expanded.value = false
